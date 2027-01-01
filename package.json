@@ -4,7 +4,7 @@
   "description": "Convert KiCad projects to EasyEDA Pro .eprj3 projects and KiCad libraries to .elibz2 library packages",
   "main": "scripts/convert-kicad.js",
   "scripts": {
-    "test": "node build/check-licenses.js && node test/smoke.js && node test/hostpath.test.js && node test/bundle.test.js && node test/ui.test.js",
+    "test": "node build/check-licenses.js && node test/smoke.js && node test/run.js",
     "build": "node build/bundle.js",
     "bundle": "node build/bundle.js",
     "version:bump": "node build/version.js patch",
