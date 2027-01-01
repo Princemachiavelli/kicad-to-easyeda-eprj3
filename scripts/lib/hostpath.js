@@ -9,8 +9,8 @@
  *
  * Outline decoders (POLY/POUR/REGION/FILL and POURED.pourFill) accept only
  * L / ARC / CARC; a 'C' block throws and the record is silently dropped.
- * These records also accept the nested forms [['R',...]] (rect descriptor,
- * 7 elements) and [['CIRCLE',cx,cy,r] or [...,1]] sub-paths.
+ * These records also accept ['R',...] (rect descriptor, 7 elements) and
+ * ['CIRCLE',cx,cy,r], also as sub-paths in a list.
  *
  * findViolation() checks every path-bearing record before it is written so the
  * converter fails loudly instead of shipping a file the client chokes on.
@@ -49,8 +49,11 @@ function simBuild8(e, opts = {}) {
   return null;
 }
 
-// Validate one path. Accepts the three proven shapes: R descriptor, nested
-// R/CIRCLE sub-paths, and the flat build8 instruction stream.
+// The format has 4 elements; the client also reads 5 (with the isCCW flag of 2.0).
+const circleFault = path => (path.length === 4 || path.length === 5 ? null : 'CIRCLE path needs 4 or 5 elements, got ' + path.length);
+
+// Validate one path. Accepts the three proven shapes: R/CIRCLE descriptor,
+// nested sub-paths, and the flat build8 instruction stream.
 function validatePath(path, opts = {}) {
   if (!Array.isArray(path) || !path.length) return 'path is empty';
   if (path[0] === 'R') {
@@ -58,6 +61,7 @@ function validatePath(path, opts = {}) {
     if (!path.slice(1).every(v => typeof v === 'number')) return 'R descriptor has non-numeric fields';
     return null;
   }
+  if (path[0] === 'CIRCLE') return circleFault(path);
   if (Array.isArray(path[0])) {
     for (const sub of path) {
       if (!Array.isArray(sub)) return 'nested path element not an array';
@@ -65,8 +69,7 @@ function validatePath(path, opts = {}) {
       if (sub[0] === 'R') {
         r = sub.length === 7 ? null : 'R descriptor needs 7 elements, got ' + sub.length;
       } else if (sub[0] === 'CIRCLE') {
-        // Official exports use 4 elements; this converter writes 5 (trailing 1).
-        r = (sub.length === 4 || sub.length === 5) ? null : 'CIRCLE subpath needs 4 or 5 elements, got ' + sub.length;
+        r = circleFault(sub);
       } else {
         r = simBuild8(sub, opts);
       }

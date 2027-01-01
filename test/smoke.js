@@ -400,7 +400,7 @@ function main() {
       'track arc becomes an ARC record with a sweep angle');
     const grArc = pcbDoc.records.find(r => r.type === 'ARC' && r.body.layerId === 3);
     assert(!!grArc, 'gr_arc becomes an ARC on the silkscreen layer');
-    const grCircle = pcbDoc.records.find(r => r.type === 'POLY' && Array.isArray(r.body.path[0]) && r.body.path[0][0] === 'CIRCLE');
+    const grCircle = pcbDoc.records.find(r => r.type === 'POLY' && r.body.path[0] === 'CIRCLE');
     assert(!!grCircle && grCircle.body.layerId === 3, 'gr_circle becomes a POLY with a CIRCLE path');
     const grPoly = pcbDoc.records.find(r => r.type === 'POLY' && r.body.polyType === 'NORMAL' && !Array.isArray(r.body.path[0]));
     assert(!!grPoly && grPoly.body.layerId === 3, 'gr_poly becomes a closed NORMAL POLY');
@@ -547,8 +547,7 @@ function main() {
       if (name === 'rect') {
         assert(Array.isArray(p) && p[0] === 'R', 'rect board outline uses the R descriptor');
       } else if (name === 'circle') {
-        assert(Array.isArray(p) && Array.isArray(p[0]) && p[0][0] === 'CIRCLE',
-          'circle board outline uses a nested CIRCLE path');
+        assert(Array.isArray(p) && p[0] === 'CIRCLE' && p.length === 4, 'circle board outline is a CIRCLE path');
       } else {
         const tokens = Array.isArray(p) ? p.filter(v => typeof v === 'string') : [];
         const pts = Array.isArray(p) ? (p.length - 1) / 2 : 0;

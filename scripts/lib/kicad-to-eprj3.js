@@ -542,7 +542,7 @@ function buildFootprintRecords(kicadFp, opts = {}) {
       for (const p of sh.pts) flat.push(kicadToEprj3(p.x), flipY(p.y));
       path = [flat[0], flat[1], 'L', ...flat.slice(2), flat[0], flat[1]];
     } else if (sh.kind === 'fp_circle' && sh.r != null) {
-      path = [['CIRCLE', kicadToEprj3(sh.cx), flipY(sh.cy), kicadToEprj3(sh.r), 1]];
+      path = ['CIRCLE', kicadToEprj3(sh.cx), flipY(sh.cy), kicadToEprj3(sh.r)];
     } else if (sh.kind === 'fp_arc' && sh.mx != null) {
       // The desktop client rejects a standalone ARC record inside a FOOTPRINT
       // document: the library doc fails to decode and the client silently drops
@@ -560,7 +560,7 @@ function buildFootprintRecords(kicadFp, opts = {}) {
         // one (start == end) has no geometry to keep.
         const r = Math.hypot(x1 - cx, y1 - cy);
         if (!(r > 0.01) || (x1 === x2 && y1 === y2)) continue;
-        path = [['CIRCLE', cx, cy, r, 1]];
+        path = ['CIRCLE', cx, cy, r];
       } else if (angle === 0) {
         continue; // degenerate/collinear arc
       } else {
@@ -630,11 +630,11 @@ function buildFootprintRecords(kicadFp, opts = {}) {
         body: { groupId: 0, netName: '', layerId: sh.layerId, width, path: [sh.x1, sh.y1, 'ARC', angle, sh.x2, sh.y2], locked: false, zIndex: ticket, polyType: 'NORMAL' }
       });
     } else if (sh.kind === 'circle') {
-      const path = [['CIRCLE', sh.cx, sh.cy, sh.r, 1]];
+      const path = ['CIRCLE', sh.cx, sh.cy, sh.r];
       if (sh.fill) {
         records.push({
           head: { type: 'FILL', ticket, id },
-          body: { groupId: 0, netName: '', layerId: sh.layerId, width: 0.2, fillStyle: 'SOLID', path, locked: false, zIndex: ticket, isBridgingCopper: false, networkList: [], refs: [] }
+          body: { groupId: 0, netName: '', layerId: sh.layerId, width: 0.2, fillStyle: 'SOLID', path: [path], locked: false, zIndex: ticket, isBridgingCopper: false, networkList: [], refs: [] }
         });
       } else {
         records.push({

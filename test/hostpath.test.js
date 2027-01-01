@@ -27,6 +27,8 @@ assert(validatePath(['R', 0, 100, 100, 100, 0, 0]) === null, 'R descriptor accep
 assert(validatePath([['CIRCLE', 5, 5, 10, 1]]) === null, '5-element CIRCLE subpath accepted');
 assert(validatePath([['CIRCLE', -31.5, -15.75, 2.361]]) === null, '4-element CIRCLE (official export) accepted');
 assert(validatePath([['CIRCLE', 1, 2, 3, 4, 5]]) !== null, 'malformed CIRCLE subpath rejected');
+assert(validatePath(['CIRCLE', 5, 5, 10]) === null, 'CIRCLE path accepted');
+assert(validatePath(['CIRCLE', 5, 5]) !== null, 'malformed CIRCLE path rejected');
 
 const badPaths = [
   { head: { type: 'POLY', id: 'p1' }, body: { path: [0, 0, 10, 10] } },

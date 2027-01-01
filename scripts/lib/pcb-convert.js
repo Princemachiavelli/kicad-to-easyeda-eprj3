@@ -436,9 +436,9 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         const cx = toMil(c[0]), cy = flipY(c[1]);
         const r = Math.hypot(toMil(e[0]) - cx, flipY(e[1]) - cy);
         if (isEdge) {
-          outlinePaths.push([['CIRCLE', cx, cy, r, 1]]);
+          outlinePaths.push(['CIRCLE', cx, cy, r]);
         } else {
-          pushShape(node, layerToId(lname), [['CIRCLE', cx, cy, r, 1]]);
+          pushShape(node, layerToId(lname), ['CIRCLE', cx, cy, r]);
         }
       } else if (head === 'gr_poly') {
         const pts = extractPts(node);
@@ -505,9 +505,8 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     // Rectangular boards are written as the "R" descriptor in real exports.
     // Otherwise ensure an explicit 'L' after the first point: tokenless paths
     // (and bare close-back pairs) hit "invalid rawData" in the host parser.
-    // Nested shapes such as [['CIRCLE',...]] and already-tokened paths are
-    // left untouched.
-    const outPath = rectDescriptor(path) || withLToken(path);
+    // Circles and already-tokened paths are left untouched.
+    const outPath = path[0] === 'CIRCLE' ? path : rectDescriptor(path) || withLToken(path);
     push('POLY', { ...pcbLineCommon, netName: '', layerId: 11, width: 10, path: outPath, polyType: 'BOARD_OUTLINE' });
   }
 
@@ -562,7 +561,7 @@ function netOf(node, netNames) {
 }
 
 // Flat path without a leading instruction token → insert 'L' after the start
-// point. Nested shapes ([['CIRCLE',...]]) and already-tokened paths are kept.
+// point. Nested shapes and already-tokened paths are kept.
 function withLToken(path) {
   if (!Array.isArray(path) || !path.length) return path;
   if (Array.isArray(path[0]) || typeof path[2] === 'string') return path;
