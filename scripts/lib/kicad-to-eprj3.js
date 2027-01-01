@@ -405,13 +405,16 @@ function footprintPadRecord(pad, opts = {}) {
   const shape = pad.shape === 'custom'
     ? (pad.anchor === 'circle' ? 'ELLIPSE' : 'RECT')
     : (PAD_SHAPE_MAP[pad.shape] || 'RECT');
+  // KiCad gives the corner radius as a part of the short side (0 to 0.5),
+  // EasyEDA as percent of half of the short side (0 to 100).
+  const radius = pad.shape === 'roundrect' ? Math.round((pad.roundrectRatio || 0) * 200 * 1000) / 1000 : 0;
   return {
     head: { type: 'PAD', ticket: opts.ticket, id: opts.id },
     body: {
       groupId: 0, netName: pad.netName || '', layerId: footprintPadLayerId(pad, opts.isBack), num: pad.number || '',
       centerX: kicadToEprj3(parseFloat(x)), centerY: flipY(parseFloat(y)),
       padAngle: ((parseFloat(pad.angle) || 0) % 360 + 360) % 360, hole: footprintPadHole(pad),
-      defaultPad: { padType: shape, width: kicadToEprj3(parseFloat(w)), height: kicadToEprj3(parseFloat(h)), radius: 0 },
+      defaultPad: { padType: shape, width: kicadToEprj3(parseFloat(w)), height: kicadToEprj3(parseFloat(h)), radius },
       specialPad: [],
       padOffsetX: 0, padOffsetY: 0,
       relativeAngle: parseFloat(pad.drillOval) > parseFloat(pad.drill) ? 90 : 0,

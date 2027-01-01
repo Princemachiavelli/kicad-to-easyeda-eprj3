@@ -307,13 +307,14 @@ function extractPadPrimitive(prim) {
 function extractPads(node) {
   const pads = [];
   for (const it of node.slice(1)) if (Array.isArray(it) && it[0].v === 'pad') {
-    const pad = { number: it[1]?.v || '', type: it[2]?.v || 'smd', shape: it[3]?.v || 'rect', at: [], size: [], layers: [], angle: 0, netName: '', drill: null, drillOval: null };
+    const pad = { number: it[1]?.v || '', type: it[2]?.v || 'smd', shape: it[3]?.v || 'rect', at: [], size: [], layers: [], angle: 0, netName: '', drill: null, drillOval: null, roundrectRatio: 0 };
     for (const sub of it.slice(1)) {
       if (!Array.isArray(sub)) continue;
       const sh = sub[0].v;
       if (sh === 'at') { pad.at = sub.slice(1).map(x => x.v); if (pad.at.length > 2) pad.angle = parseFloat(pad.at[2]) || 0; }
       else if (sh === 'size') pad.size = sub.slice(1).map(x => x.v);
       else if (sh === 'layers') pad.layers = sub.slice(1).map(x => x.v);
+      else if (sh === 'roundrect_rratio') pad.roundrectRatio = parseFloat(sub[1]?.v) || 0;
       else if (sh === 'drill') {
         const nums = sub.slice(1).filter(x => typeof x.v === 'string' && /^[\d.]+$/.test(x.v)).map(x => x.v);
         const isOval = sub.slice(1).some(x => x.v === 'oval');
