@@ -15,7 +15,8 @@ const { Project, uuid } = require('./eprj3');
 const { convertSchematic, readSheetNodes, readLegacySymbolInstances } = require('./schematic-convert');
 const { convertPcb } = require('./pcb-convert');
 const { linkParts } = require('./link-parts');
-const { readBom } = require('./part-tables');
+const { applyPlacements } = require('./placement');
+const { readBom, readPlacements } = require('./part-tables');
 const { getWarnCount } = require('./convert-util');
 
 async function convertProject(srcArg, dstArg, opts = {}) {
@@ -166,7 +167,8 @@ async function convertProject(srcArg, dstArg, opts = {}) {
 
   // EasyEDA pairs a schematic with one board.
   const board = pcbResults.find(p => !p.failed);
-  if (board && (schematics.length || opts.bom)) {
+  if (board && opts.cpl) applyPlacements(board.output, readPlacements(opts.cpl));
+  if (board && (schematics.length || opts.bom || opts.cpl)) {
     linkParts(pages.map((p, i) => ({ file: schematics[i].output, isChild: p.isChild })), board.output,
       opts.bom && readBom(opts.bom));
   }

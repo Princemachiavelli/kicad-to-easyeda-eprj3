@@ -9,7 +9,8 @@ const { convertProject } = require('./convert-project');
 const SCHEMA = [
   { name: 'project-name', hasValue: true, desc: 'Override project name' },
   { name: 'pour-fineness', hasValue: true, desc: 'Widest pen for copper pours in mil, 1-8 (default 8; always below the minimum width of the zone)' },
-  { name: 'bom', hasValue: true, desc: 'BOM for JLCPCB (CSV: Designator, JLCPCB Part #, Manufacturer Part): adds the part numbers' }
+  { name: 'bom', hasValue: true, desc: 'BOM for JLCPCB (CSV: Designator, JLCPCB Part #, Manufacturer Part): adds the part numbers' },
+  { name: 'cpl', hasValue: true, desc: 'Placement file for JLCPCB (CSV: Designator, Mid X, Mid Y, Layer, Rotation): uses its positions and rotations' }
 ];
 const ARGUMENTS = 'convert <KiCadProjectDir> <eprj3Dir> [options]';
 
@@ -24,6 +25,7 @@ async function cliProject(script, argv) {
     projectName: opts['project-name'] ? String(opts['project-name']) : undefined,
     pourFineness: opts['pour-fineness'] === undefined ? 8 : Number(opts['pour-fineness']),
     bom: opts.bom,
+    cpl: opts.cpl,
     log: msg => console.log(msg)
   });
   if (result.warnings > 30) console.warn(`  warn: ... ${result.warnings} warnings total`);

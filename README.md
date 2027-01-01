@@ -65,6 +65,7 @@ The generated project (`<output directory>/kicad-project.eprj3`, containing `sch
 Options:
 
 - `--bom <file>`: BOM for JLCPCB as CSV, with the columns `Designator` (`R1,R2`), `JLCPCB Part #` and, optionally, `Manufacturer Part`. Adds these numbers to the parts of the schematic and of the board. Parts that are not in the file are not in the BOM of EasyEDA.
+- `--cpl <file>`: placement file for JLCPCB as CSV, with the columns `Designator`, `Mid X`, `Mid Y`, `Layer` and `Rotation`. The parts get these positions and rotations, and their footprints the opposite change, so nothing moves on the board and the placement file of EasyEDA is correct for JLCPCB (only parts on the top side).
 
 ### 2) KiCad library directory → EasyEDA Pro library package (.elibz2)
 

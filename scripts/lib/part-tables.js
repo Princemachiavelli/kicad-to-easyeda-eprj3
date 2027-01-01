@@ -4,6 +4,7 @@
  * tools for KiCad write.
  */
 const fs = require('fs');
+const { toMil } = require('./convert-util');
 
 // CSV text → rows of fields (RFC 4180: quotes, line breaks in quotes)
 function parseCsv(text) {
@@ -59,4 +60,24 @@ function readBom(file) {
   return parts;
 }
 
-module.exports = { parseCsv, readTable, readBom };
+// Designator → { x, y, angle, bottom }: mil, degrees, Y up as in EasyEDA
+function readPlacements(file) {
+  const places = new Map();
+  const rows = readTable(file, {
+    ref: ['Designator', 'Ref'],
+    x: ['Mid X', 'PosX'], y: ['Mid Y', 'PosY'],
+    layer: ['Layer', 'Side'], angle: ['Rotation', 'Rot']
+  });
+  for (const row of rows) {
+    const [x, y, angle] = ['x', 'y', 'angle'].map(key => {
+      const value = Number(row[key].replace(/mm$/, ''));
+      if (!row[key] || !Number.isFinite(value)) throw new Error(`${file}: ${row.ref} has "${row[key]}" as ${key}`);
+      return value;
+    });
+    if (places.has(row.ref)) throw new Error(`${file}: ${row.ref} is there two times`);
+    places.set(row.ref, { x: toMil(x), y: toMil(y), angle: ((angle % 360) + 360) % 360, bottom: /^b/i.test(row.layer) });
+  }
+  return places;
+}
+
+module.exports = { parseCsv, readTable, readBom, readPlacements };
