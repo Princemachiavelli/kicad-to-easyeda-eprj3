@@ -1,6 +1,6 @@
 'use strict';
 /**
- * convert-project.js — KiCad project → eprj3 project conversion flow.
+ * convert-project.js — KiCad project → eprj3 project (or .epro2 file) conversion flow.
  *
  * Extracted from convert-kicad.js so the same code can run under Node (real
  * fs/path) and in the browser build (virtual fs supplied by the host). The
@@ -19,11 +19,34 @@ const { applyPlacements } = require('./placement');
 const { readBom, readPlacements } = require('./part-tables');
 const { getWarnCount } = require('./convert-util');
 const { seedIds } = require('./clock');
+const { packProject } = require('./epro2');
 
 async function convertProject(srcArg, dstArg, opts = {}) {
+  const dst = path.resolve(dstArg);
+  return /\.epro2$/i.test(dst) ? convertToFile(srcArg, dst, opts) : convertToFolder(srcArg, dst, opts);
+}
+
+// One .epro2 file: the folder format in a temporary directory, then packed
+async function convertToFile(srcArg, dst, opts) {
+  const log = typeof opts.log === 'function' ? opts.log : () => {};
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  const work = fs.mkdtempSync(dst + '-');
+  try {
+    const result = await convertToFolder(srcArg, work, {
+      ...opts, projectName: opts.projectName || path.basename(path.resolve(srcArg)), log: () => {}
+    });
+    for (const f of result.failures) log(`  pcb: ${f.file} FAILED: ${f.message}`);
+    log(`Wrote ${dst}: ${packProject(work, dst)} documents`);
+    const inFile = r => ({ ...r, output: r.output && dst });
+    return { ...result, dst, schematics: result.schematics.map(inFile), pcbs: result.pcbs.map(inFile) };
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+async function convertToFolder(srcArg, dst, opts) {
   const log = typeof opts.log === 'function' ? opts.log : () => {};
   const src = path.resolve(srcArg);
-  const dst = path.resolve(dstArg);
   if (!fs.existsSync(src)) throw new Error(`Source not found: ${src}`);
   const projectName = opts.projectName || path.basename(src);
   const pourFineness = opts.pourFineness === undefined ? 8 : Number(opts.pourFineness);

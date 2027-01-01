@@ -13,7 +13,7 @@ const SCHEMA = [
   { name: 'cpl', hasValue: true, desc: 'Placement file for JLCPCB (CSV: Designator, Mid X, Mid Y, Layer, Rotation): uses its positions and rotations' },
   { name: 'kicad-cli', hasValue: true, desc: 'The kicad-cli program: converts the texts of the board to lines, in the font of KiCad' }
 ];
-const ARGUMENTS = 'convert <KiCadProjectDir> <eprj3Dir> [options]';
+const ARGUMENTS = 'convert <KiCadProjectDir> <eprj3Dir | file.epro2> [options]';
 
 const printProjectHelp = script => printHelp(`${script} ${ARGUMENTS}`, SCHEMA);
 
@@ -21,7 +21,7 @@ const printProjectHelp = script => printHelp(`${script} ${ARGUMENTS}`, SCHEMA);
 async function cliProject(script, argv) {
   const { opts, positional } = parseArgs(argv, SCHEMA);
   const [srcArg, dstArg] = positional;
-  if (!srcArg || !dstArg) { printProjectHelp(script); die('Missing <KiCadProjectDir> or <eprj3Dir>', 1); }
+  if (!srcArg || !dstArg) { printProjectHelp(script); die('Missing <KiCadProjectDir> or the output', 1); }
   const result = await convertProject(srcArg, dstArg, {
     projectName: opts['project-name'] ? String(opts['project-name']) : undefined,
     pourFineness: opts['pour-fineness'] === undefined ? 8 : Number(opts['pour-fineness']),

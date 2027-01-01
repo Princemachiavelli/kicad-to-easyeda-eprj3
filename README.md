@@ -40,7 +40,7 @@ The page is also published as a single-page site: **https://easyeda.github.io/ki
 ### 1) KiCad project → eprj3 project (batch)
 
 ```bash
-node scripts/convert-kicad.js convert <KiCad project directory> <output directory> [--project-name <name>]
+node scripts/convert-kicad.js convert <KiCad project directory> <output directory | file.epro2> [options]
 ```
 
 Example — convert the sample project shipped with this repository:
@@ -64,6 +64,8 @@ The generated project (`<output directory>/kicad-project.eprj3`, containing `sch
 
 Options:
 
+- `--project-name <name>`: name of the project (default: the name of the KiCad directory).
+- An output that ends in `.epro2` gives one file, the format that EasyEDA Pro exports and imports, in place of a project folder (not for hierarchical sheets).
 - `--bom <file>`: BOM for JLCPCB as CSV, with the columns `Designator` (`R1,R2`), `JLCPCB Part #` and, optionally, `Manufacturer Part`. Adds these numbers to the parts of the schematic and of the board. Parts that are not in the file are not in the BOM of EasyEDA.
 - `--cpl <file>`: placement file for JLCPCB as CSV, with the columns `Designator`, `Mid X`, `Mid Y`, `Layer` and `Rotation`. The parts get these positions and rotations, and their footprints the opposite change, so nothing moves on the board and the placement file of EasyEDA is correct for JLCPCB (only parts on the top side).
 - `--kicad-cli <path>`: the `kicad-cli` program of KiCad 8 or later. Converts the texts of the board (`gr_text`) to lines as KiCad draws them, because the fonts of EasyEDA have other widths. Without it, the texts stay texts that can be changed.
