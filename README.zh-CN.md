@@ -153,7 +153,7 @@ node dist/kicad-to-eprj3-<版本号>.js convert-lib <KiCad库目录> <输出.eli
 | `sheet`（层次图） | 复用模块符号（`SYMBOL` docType 17）+ `COMPONENT`，关联独立子原理图（CBB 实例化） |
 | `power` 符号 / `PWR_FLAG` | 网络标识（docType 18）/ 无电气符号（docType 21，无 `PIN`，保留 KiCad 图形） |
 | 引脚电气/图形类型 | `PIN.electric` / `PIN.pinShape` 数值映射 |
-| `footprint`（含 `pad`） | `.epcb2` 内嵌 `FOOTPRINT` 文档段（`PART`/`PAD`/丝印图形）+ `DEVICE` 文档段 + `COMPONENT` 放置 + `Designator`/`Footprint`/`Device` `ATTR` |
+| `footprint`（含 `pad`） | `.epcb2` 内嵌 `FOOTPRINT` 文档段（`PAD`/丝印图形）+ `DEVICE` 文档段 + `COMPONENT` 放置 + `Designator`/`Footprint`/`Device` `ATTR` |
 | pad 网络 / 椭圆孔 | `PAD_NET`（绑定元件引脚）+ `NET` 索引记录 / `holeType ROUND` 宽高 |
 | `segment` / `arc`（PCB 走线） | 对应层上的 `FILL`（直线为闭合细多边形；圆弧为带 `ARC` 段的闭合多边形） |
 | `via` | `VIA`（网络/孔径/盘径） |

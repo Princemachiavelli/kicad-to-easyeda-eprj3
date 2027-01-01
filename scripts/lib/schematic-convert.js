@@ -1053,6 +1053,11 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
         pageRecords.push(pageLinkAttr(compId, ++ticket, 'Reuse Block', ''));
         pageRecords.push(pageLinkAttr(compId, ++ticket, 'Group ID', ''));
         pageRecords.push(pageLinkAttr(compId, ++ticket, 'Channel ID', ''));
+        const flag = name => (findSub(node, name) || [])[0];
+        if (flag('in_bom') === 'no' || flag('dnp') === 'yes') {
+          pageRecords.push(pageLinkAttr(compId, ++ticket, 'Add into BOM', 'no'));
+        }
+        if (flag('on_board') === 'no') pageRecords.push(pageLinkAttr(compId, ++ticket, 'Convert to PCB', 'no'));
         collectPinPoints(lib.pins, node, mirrors, rot);
         placeHiddenPowerPins(lib.pins, node, mirrors, rot);
       }

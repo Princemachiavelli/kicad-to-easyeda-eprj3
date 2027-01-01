@@ -958,6 +958,9 @@ function convertFootprint(node, ctx) {
   }, compId);
   body.push(pcbAttr(nextTicket(), compId, 'Footprint', lib.docUuid, null, null, false, compAngle, atTicket));
   body.push(pcbAttr(nextTicket(), compId, 'Device', lib.devUuid, null, null, false, compAngle, -1));
+  if ((findSub(node, 'attr') || []).some(a => a === 'exclude_from_bom' || a === 'dnp')) {
+    body.push(pcbAttr(nextTicket(), compId, 'Add into BOM', 'no', null, null, false, compAngle, -1));
+  }
   const designator = texts.Reference || '';
   if (designator) {
     const attr = pcbAttr(nextTicket(), compId, 'Designator', designator, cx, cy, true, compAngle, atTicket);

@@ -211,8 +211,8 @@ function main() {
     const compDevMeta = compDev && compDev.records.find(r => r.type === 'META');
     const compDevFp = compDevMeta && compDevMeta.body.attributes && compDevMeta.body.attributes.FootprintName;
     const devFp = compDevFp ? JSON.parse(compDevFp) : null;
-    assert(!!devFp && devFp.name === 'Package:R_0805' && devFp.uuid === '',
-      'DEVICE META.attributes.FootprintName carries the symbol footprint name');
+    assert(!!devFp && devFp.name === 'R_0603' && devFp.uuid === compDevMeta.body.attributes.Footprint,
+      'DEVICE META.attributes.FootprintName is the footprint that R1 has on the board');
     assert(typeof comp.body.zIndex === 'number', 'COMPONENT carries a numeric zIndex (official exports)');
     const compFp = comp.body.attrs.FootprintName ? JSON.parse(comp.body.attrs.FootprintName) : null;
     assert(!!compFp && compFp.name === 'Package:R_0805' && compFp.uuid === '' && compFp.source === '',

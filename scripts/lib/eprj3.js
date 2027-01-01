@@ -11,8 +11,12 @@ const crypto = require('crypto');
 function uuid(len = 16) {
   return crypto.randomBytes(len).toString('hex').slice(0, len);
 }
+// The client takes an ID of letters and then only digits for a short ID of older
+// files ("gge3") and uses its letters in the Channel ID of the part.
 function randId() {
-  return crypto.randomBytes(8).toString('hex');
+  let id;
+  do id = crypto.randomBytes(8).toString('hex'); while (/^[a-z]+\d+$/.test(id));
+  return id;
 }
 
 // ---- record parser/writer ----

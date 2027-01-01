@@ -153,7 +153,7 @@ Output strictly follows the official format documentation from [easyeda-format-s
 | `sheet` (hierarchy) | Reuse block symbol (`SYMBOL` docType 17) + `COMPONENT`, linked to its own child schematic (CBB instances) |
 | `power` symbol / `PWR_FLAG` | Net flag (docType 18) / non-electrical symbol (docType 21, no `PIN`, keeps the KiCad glyph) |
 | Pin electrical/graphic types | Numeric `PIN.electric` / `PIN.pinShape` mapping |
-| `footprint` (with `pad`) | Embedded `FOOTPRINT` doc segments (`PART`/`PAD`/silkscreen graphics) + `DEVICE` doc segments + `COMPONENT` placements + `Designator`/`Footprint`/`Device` `ATTR` in `.epcb2` |
+| `footprint` (with `pad`) | Embedded `FOOTPRINT` doc segments (`PAD`/silkscreen graphics) + `DEVICE` doc segments + `COMPONENT` placements + `Designator`/`Footprint`/`Device` `ATTR` in `.epcb2` |
 | pad nets / oval drills | `PAD_NET` (component-pad binding) + `NET` index records / `holeType ROUND` width×height |
 | `segment` / `arc` (PCB traces) | `FILL` on the corresponding layer (straight tracks as closed thin polygons; track arcs as closed polygons with `ARC` segments) |
 | `via` | `VIA` (net, hole and pad diameters) |
@@ -165,6 +165,7 @@ Output strictly follows the official format documentation from [easyeda-format-s
 | Layer mapping | `F.Cu=1`, `B.Cu=2`, `F.SilkS=3`, `B.SilkS=4`, `F.Mask=5`, `Edge.Cuts=11`, `In{n}.Cu=14+n`…; the PCB doc carries the official 60-layer table and enables the inner layers the KiCad stack actually uses (`use/show`), so their tracks and pours are not dropped |
 
 - Unit conversion: KiCad mm → eprj3 mil (×39.3700787); axis flip: KiCad Y-down → eprj3 Y-up; rotation (360−deg)%360
+- The symbol and the footprint of a part refer to one `DEVICE` and have the same attributes, and the board has the number of the schematic part as the `Channel ID`, so the two sides are one part in EasyEDA (not for the parts of hierarchical sheets)
 - FOOTPRINT documents for bottom-side components are stored top-canonical (F/B copper/silk layers swapped, footprint-local Y mirrored); the client mirrors the document when placing the COMPONENT, so pads land on the correct side and asymmetric pad coordinates are not permuted
 - uuid linkage (official convention): the `DOCHEAD.uuid` of the `.esch2` page / `.epcb2` / `.ecfg` equals the `sheets` / `pcbs` / `schematics` uuid in the index respectively
 - Also generates `sch/<name>/<name>.ecfg` (design-rules skeleton) and `.evar` (assembly variants, empty)
