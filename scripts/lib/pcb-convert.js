@@ -297,7 +297,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         return ticket;
       };
       convertFootprint(node, {
-        netNames, usedNets, usedFps, ensureFootprintDoc, nextTicket, push: pushComp, body: compBody
+        netNames, usedNets, usedFps, ensureFootprintDoc, nextTicket, push: pushComp, body: compBody, pushBoard: push
       });
     } else if (head === 'gr_line' || head === 'gr_arc' || head === 'gr_rect' || head === 'gr_circle' || head === 'gr_poly' || head === 'bezier' || head === 'gr_curve') {
       const layerArr = findSub(node, 'layer');
@@ -740,8 +740,46 @@ function mirrorPrimitiveY(q) {
   if (Array.isArray(q.pts)) for (const p of q.pts) p.y = -p.y;
 }
 
+// Net tie: KiCad connects the nets of some pads with copper that is drawn in the
+// footprint. EasyEDA has this copper on the board, as a FILL that names the
+// nets it may connect. Takes that copper out of `shapes` and returns the FILLs.
+function takeNetTies(node, pads, shapes) {
+  const groups = (findSub(node, 'net_tie_pad_groups') || [])
+    .map(g => g.split(',').map(s => s.trim()))
+    .map(numbers => pads.filter(p => numbers.includes(p.number)));
+  if (!groups.length) return [];
+  const at = findSub(node, 'at') || [];
+  const angle = (parseFloat(at[2]) || 0) * Math.PI / 180;
+  const place = p => [
+    toMil((parseFloat(at[0]) || 0) + p.x * Math.cos(angle) + p.y * Math.sin(angle)),
+    flipY((parseFloat(at[1]) || 0) - p.x * Math.sin(angle) + p.y * Math.cos(angle))
+  ];
+  const ties = [];
+  for (let i = shapes.length - 1; i >= 0; i--) {
+    const sh = shapes[i];
+    if (!/\.Cu$/.test(sh.layer)) continue;
+    const pts = sh.kind === 'fp_poly' ? sh.pts
+      : sh.kind === 'fp_rect' ? [[sh.x1, sh.y1], [sh.x2, sh.y1], [sh.x2, sh.y2], [sh.x1, sh.y2]].map(([x, y]) => ({ x, y }))
+        : null;
+    if (!pts || pts.length < 3) { warn(`net tie: ${sh.kind} on ${sh.layer} is not copper in EasyEDA`); continue; }
+    shapes.splice(i, 1);
+    // With more than one group, use the one that has a pad under this shape.
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const under = p => p.at[0] >= Math.min(...xs) && p.at[0] <= Math.max(...xs)
+      && p.at[1] >= Math.min(...ys) && p.at[1] <= Math.max(...ys);
+    const group = groups.find(g => g.some(under)) || groups[0];
+    const [first, ...others] = [...pts, pts[0]].map(place);
+    ties.unshift({
+      layerId: layerToId(sh.layer),
+      networkList: [...new Set(group.map(p => normNet(p.netName)).filter(Boolean))].sort(),
+      path: [[...first, 'L', ...others.flat()]]
+    });
+  }
+  return ties;
+}
+
 function convertFootprint(node, ctx) {
-  const { netNames, usedNets, ensureFootprintDoc, nextTicket, push, body } = ctx;
+  const { netNames, usedNets, ensureFootprintDoc, nextTicket, push, body, pushBoard } = ctx;
   const fpName = node[1]?.v || 'FP';
   const at = findSub(node, 'at');
   const layerArr = findSub(node, 'layer');
@@ -755,6 +793,12 @@ function convertFootprint(node, ctx) {
   const fpAngle = parseFloat(at && at[2]) || 0;
   for (const p of pads) p.angle = ((((isBack ? -1 : 1) * (p.angle - fpAngle)) % 360) + 360) % 360;
   const shapes = extractFpShapes(node);
+  for (const tie of takeNetTies(node, pads, shapes)) {
+    pushBoard('FILL', {
+      partitionId: '', groupId: 0, locked: false, zIndex: -1, netName: '', width: 0.2, fillStyle: 'SOLID',
+      isBridgingCopper: true, refs: [], ...tie
+    });
+  }
   // FOOTPRINT docs are top-canonical, so a source instance on B.Cu is mirrored
   // across the local Y axis here; the client mirrors it back when placing the
   // bottom-side COMPONENT. Without this the pad positions inside an asymmetric
