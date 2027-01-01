@@ -3,6 +3,7 @@
 // these here lets schematic-convert.js / pcb-convert.js / convert-kicad.js
 // stay focused on their own transformation logic.
 const { uuid } = require('./eprj3');
+const { now } = require('./clock');
 const { kicadToEprj3, kicadToSchUnit } = require('./kicad-to-eprj3');
 
 // PCB positions are mil; schematic positions are 0.254 mm units.
@@ -28,7 +29,7 @@ function docHead(docType, docUuid) {
     head: { type: 'DOCHEAD' },
     body: {
       docType, client: uuid(16), uuid: docUuid,
-      updateTime: Date.now(), version: String(Date.now()), editVersion: '4.1.36', user: {}
+      updateTime: now(), version: String(now()), editVersion: '4.1.36', user: {}
     }
   };
 }

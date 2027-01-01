@@ -18,6 +18,7 @@ const { linkParts } = require('./link-parts');
 const { applyPlacements } = require('./placement');
 const { readBom, readPlacements } = require('./part-tables');
 const { getWarnCount } = require('./convert-util');
+const { seedIds } = require('./clock');
 
 async function convertProject(srcArg, dstArg, opts = {}) {
   const log = typeof opts.log === 'function' ? opts.log : () => {};
@@ -29,6 +30,8 @@ async function convertProject(srcArg, dstArg, opts = {}) {
   if (!Number.isInteger(pourFineness) || pourFineness < 1 || pourFineness > 8) {
     throw new Error('pourFineness must be an integer between 1 and 8');
   }
+  const sources = fs.readdirSync(src).filter(f => /\.kicad_(sch|pcb|pro)$/.test(f)).sort();
+  seedIds([projectName, ...[...sources.map(f => path.join(src, f)), opts.bom, opts.cpl].filter(Boolean).map(f => fs.readFileSync(f))]);
   const project = await Project.create(dst, projectName);
   log(`Created eprj3 project at ${dst}`);
 
@@ -38,7 +41,7 @@ async function convertProject(srcArg, dstArg, opts = {}) {
   // docType 17) placed on the parent page, linked by *name* to a child
   // schematic. So each KiCad sheet file becomes its own schematic under the
   // same board, and every sheet rectangle becomes a block symbol.
-  const schFiles = fs.readdirSync(src).filter(f => f.endsWith('.kicad_sch'));
+  const schFiles = sources.filter(f => f.endsWith('.kicad_sch'));
   const schAbs = schFiles.map(f => path.resolve(src, f));
   const present = new Set(schAbs);
 
@@ -141,7 +144,7 @@ async function convertProject(srcArg, dstArg, opts = {}) {
   }
 
   // Walk PCBs
-  const pcbs = fs.readdirSync(src).filter(f => f.endsWith('.kicad_pcb'));
+  const pcbs = sources.filter(f => f.endsWith('.kicad_pcb'));
   let pcbIdx = 1;
   const failures = [];
   const pcbResults = [];

@@ -14,6 +14,7 @@ const {
   NETPORT_LIBRARY, EPRJ_LIBRARY_ID, kicadToSchUnit, flipYSch, mapStroke, mapFill
 } = require('./kicad-to-eprj3');
 const { uuid, randId, writeRecords, sheetDocRecords } = require('./eprj3');
+const { now, dateAndTime } = require('./clock');
 const {
   toSch, PAGE_HEIGHT_UNITS, PAPER_SIZE_MM, MAGIC_PART_ID,
   docHead, metaRec, nextGge, warn
@@ -231,7 +232,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
       project.profile.profile.blockSymbols = project.profile.profile.blockSymbols || {};
       project.profile.profile.blockSymbols[blockUuid] = {
         uuid: blockUuid, title: childName, docType: 17, source: '',
-        version: String(Date.now()), updateTime: Date.now()
+        version: String(now()), updateTime: now()
       };
       const EPS = 0.01;
       const pins = (info.pins || []).map((p, i) => {
@@ -1094,10 +1095,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
   const frameCompId = randId();
   const frameDeviceUuid = frame.deviceUuid;
   const frameSymbolUuid = frame.symbolUuid;
-  const now = new Date();
-  const pad2 = n => String(n).padStart(2, '0');
-  const dateStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-  const timeStr = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  const [dateStr, timeStr] = dateAndTime();
   const frameValueOverrides = {
     '@Project Name': opts.projectName || 'KiCad Project',
     '@Schematic Name': sch.title || 'Schematic1',

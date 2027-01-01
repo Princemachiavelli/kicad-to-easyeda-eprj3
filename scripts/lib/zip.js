@@ -4,6 +4,7 @@
 // enough for .elibz2 packages without any npm dependency.
 
 const zlib = require('zlib');
+const { timeParts } = require('./clock');
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -21,10 +22,12 @@ function crc32(buf) {
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
-function dosDateTime(d = new Date()) {
-  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
-  const date = (((d.getFullYear() - 1980) & 0x7f) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-  return { time, date };
+function dosDateTime() {
+  const [year, month, day, hours, minutes, seconds] = timeParts();
+  return {
+    time: (hours << 11) | (minutes << 5) | (seconds >> 1),
+    date: (((year - 1980) & 0x7f) << 9) | (month << 5) | day
+  };
 }
 
 // files: [{ name, data (string|Buffer) }] → ZIP Buffer

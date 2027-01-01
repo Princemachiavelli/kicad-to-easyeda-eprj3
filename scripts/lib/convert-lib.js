@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const { parse, nodeSymbol, extractFootprintNode } = require('./kicad');
 const { buildElibz2 } = require('./elibz2');
+const { seedIds } = require('./clock');
 
 // KiCad 7+ marks power symbols with (symbol_type "power"); they use a
 // dedicated device class in EasyEDA (META docType 18).
@@ -30,9 +31,12 @@ function convertLibrary(srcArg, dstArg, opts = {}) {
   if (!fs.existsSync(src)) throw new Error(`Source not found: ${src}`);
   const name = opts.name || path.basename(dstArg).replace(/\.elibz2$/i, '') || path.basename(src);
 
+  const contents = [];
   const symbols = [];
-  for (const f of fs.readdirSync(src).filter(f => f.endsWith('.kicad_sym'))) {
-    const root = parse(fs.readFileSync(path.join(src, f), 'utf8'));
+  for (const f of fs.readdirSync(src).filter(f => f.endsWith('.kicad_sym')).sort()) {
+    const text = fs.readFileSync(path.join(src, f), 'utf8');
+    contents.push(text);
+    const root = parse(text);
     let count = 0;
     for (const node of root.slice(1)) {
       if (!Array.isArray(node) || node[0].v !== 'symbol') continue;
@@ -46,11 +50,13 @@ function convertLibrary(srcArg, dstArg, opts = {}) {
   }
 
   const footprints = [];
-  for (const d of fs.readdirSync(src).filter(d => d.endsWith('.pretty'))) {
-    const files = fs.readdirSync(path.join(src, d)).filter(f => f.endsWith('.kicad_mod'));
+  for (const d of fs.readdirSync(src).filter(d => d.endsWith('.pretty')).sort()) {
+    const files = fs.readdirSync(path.join(src, d)).filter(f => f.endsWith('.kicad_mod')).sort();
     for (const f of files) {
       try {
-        const root = parse(fs.readFileSync(path.join(src, d, f), 'utf8'));
+        const text = fs.readFileSync(path.join(src, d, f), 'utf8');
+        contents.push(text);
+        const root = parse(text);
         if (!Array.isArray(root) || root[0].v !== 'footprint') continue;
         footprints.push(extractFootprintNode(root));
       } catch (e) {
@@ -64,6 +70,7 @@ function convertLibrary(srcArg, dstArg, opts = {}) {
     throw new Error(`No .kicad_sym or .pretty libraries found in ${src}`);
   }
 
+  seedIds(contents);
   const zip = buildElibz2({ name, symbols, footprints });
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.writeFileSync(dst, zip);

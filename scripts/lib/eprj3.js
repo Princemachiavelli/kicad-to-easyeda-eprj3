@@ -5,17 +5,17 @@
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
+const { randomHex, now, dateAndTime } = require('./clock');
 
 // ---- id generation ----
 function uuid(len = 16) {
-  return crypto.randomBytes(len).toString('hex').slice(0, len);
+  return randomHex(len);
 }
 // The client takes an ID of letters and then only digits for a short ID of older
 // files ("gge3") and uses its letters in the Channel ID of the part.
 function randId() {
   let id;
-  do id = crypto.randomBytes(8).toString('hex'); while (/^[a-z]+\d+$/.test(id));
+  do id = randomHex(16); while (/^[a-z]+\d+$/.test(id));
   return id;
 }
 
@@ -109,14 +109,13 @@ class Project {
     const p = new Project(rootDir);
     p.name = finalName;
     p.indexFile = path.join(rootDir, `${finalName}.eprj3`);
-    const now = Date.now();
     const owner = uuid(32);
     p.profile = {
       name: finalName,
       owner_uuid: owner,
       creator_uuid: owner,
-      created_at: formatDate(now),
-      updated_at: formatDate(now),
+      created_at: formatDate(now()),
+      updated_at: formatDate(now()),
       modifier_uuid: owner,
       content: '',
       archive: false,
@@ -150,7 +149,7 @@ class Project {
   }
 
   save() {
-    this.profile.updated_at = formatDate(Date.now());
+    this.profile.updated_at = formatDate(now());
     fs.writeFileSync(this.indexFile, JSON.stringify(this.profile, null, 2));
   }
 
@@ -162,8 +161,8 @@ class Project {
       name,
       board: Object.keys(this.profile.profile.boards)[0] || '',
       source: '',
-      version: String(Date.now()),
-      updateTime: Date.now()
+      version: String(now()),
+      updateTime: now()
     };
     this.profile.profile.schematics[sch.uuid] = sch;
     if (!Object.keys(this.profile.profile.boards).length) {
@@ -178,7 +177,7 @@ class Project {
     const ecfgFile = path.join(dir, `${name}.ecfg`);
     if (!fs.existsSync(ecfgFile)) {
       writeRecords(ecfgFile, [
-        { head: { type: 'DOCHEAD' }, body: { docType: 'SCH', client: '6b69636164326570', uuid: sch.uuid, updateTime: Date.now(), version: String(Date.now()), editVersion: '4.1.36', user: {} } },
+        { head: { type: 'DOCHEAD' }, body: { docType: 'SCH', client: '6b69636164326570', uuid: sch.uuid, updateTime: now(), version: String(now()), editVersion: '4.1.36', user: {} } },
         { head: { type: 'META', ticket: 1, id: 'META' }, body: { title: name, source: '', board: sch.board, zIndex: null } }
       ]);
     }
@@ -197,8 +196,8 @@ class Project {
       schematic_uuid: sch.uuid,
       zIndex: Object.values(this.profile.profile.sheets).filter(s => s.schematic_uuid === sch.uuid).length + 1,
       source: '',
-      version: String(Date.now()),
-      updateTime: Date.now()
+      version: String(now()),
+      updateTime: now()
     };
     this.profile.profile.sheets[sheet.uuid] = sheet;
     this.save();
@@ -219,8 +218,8 @@ class Project {
       board: Object.keys(this.profile.profile.boards)[0] || '',
       parent_uuid: '',
       source: '',
-      version: String(Date.now()),
-      updateTime: Date.now()
+      version: String(now()),
+      updateTime: now()
     };
     this.profile.profile.pcbs[pcb.uuid] = pcb;
     this.profile.pcb_count = Object.keys(this.profile.profile.pcbs).length;
@@ -283,7 +282,7 @@ class Project {
 //   .ecfg      DOCHEAD uuid == profile.schematics uuid
 function sheetDocRecords(sch, sheet) {
   return [
-    { head: { type: 'DOCHEAD' }, body: { docType: 'SCH_PAGE', client: '6b69636164326570', uuid: sheet.uuid, updateTime: Date.now(), version: String(Date.now()), editVersion: '4.1.36', user: {} } },
+    { head: { type: 'DOCHEAD' }, body: { docType: 'SCH_PAGE', client: '6b69636164326570', uuid: sheet.uuid, updateTime: now(), version: String(now()), editVersion: '4.1.36', user: {} } },
     { head: { type: 'META', ticket: 1, id: 'META' }, body: { title: sheet.title, schematic: sch.uuid, source: '', zIndex: sheet.zIndex } },
     { head: { type: 'CANVAS', ticket: 2, id: 'CANVAS' }, body: { originX: 0, originY: 0 } }
   ];
@@ -345,7 +344,7 @@ function pcbDocRecords(pcb) {
   const layerRecords = pcbLayerRecords();
   const nextTicket = 3 + layerRecords.length;
   return [
-    { head: { type: 'DOCHEAD' }, body: { docType: 'PCB', client: '6b69636164326570', uuid: pcb.uuid, updateTime: Date.now(), version: String(Date.now()), editVersion: '4.1.36', user: {} } },
+    { head: { type: 'DOCHEAD' }, body: { docType: 'PCB', client: '6b69636164326570', uuid: pcb.uuid, updateTime: now(), version: String(now()), editVersion: '4.1.36', user: {} } },
     { head: { type: 'META', ticket: 1, id: 'META' }, body: { title: pcb.title, parent: '', source: '', board: pcb.board, zIndex: null } },
     { head: { type: 'CANVAS', ticket: 2, id: 'CANVAS' }, body: { originX: 0, originY: 0, unit: 'mil', gridXSize: 5, gridYSize: 5, snapXSize: 5, snapYSize: 5, altSnapXSize: 1, altSnapYSize: 1, gridType: 'GRID', multiGridType: 'NONE', multiGridRatio: 5, highlightValue: 0.5, layerBrightness: 'NORMAL' } },
     ...layerRecords,
@@ -391,9 +390,7 @@ function removeRecord(filePath, predicate) {
 }
 
 function formatDate(ts) {
-  const d = new Date(ts);
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return dateAndTime(ts).join(' ');
 }
 
 module.exports = {

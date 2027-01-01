@@ -7,6 +7,7 @@
 // (see example/easyeda/easyeda-pro-libs.elibz2).
 
 const { createZip } = require('./zip');
+const { now } = require('./clock');
 const { uuid, formatRecord } = require('./eprj3');
 const { buildSymbolRecords, buildFootprintRecords, kicadToEprj3, flipY } = require('./kicad-to-eprj3');
 
@@ -43,12 +44,11 @@ const FOOTPRINT_CANVAS = {
 };
 
 function docHead(docType, docUuid) {
-  const now = Date.now();
   return {
     head: { type: 'DOCHEAD' },
     body: {
       docType, client: uuid(16), uuid: docUuid,
-      updateTime: now, version: String(now), editVersion: EDIT_VERSION, user: {}
+      updateTime: now(), version: String(now()), editVersion: EDIT_VERSION, user: {}
     }
   };
 }
@@ -65,10 +65,9 @@ function person(ownerUuid) {
 }
 
 function libIndexEntry(uuidStr, name, ownerUuid, docType, extra = {}) {
-  const now = Date.now();
   return {
     uuid: uuidStr, path: ownerUuid, ticket: 1,
-    updateTime: now, createTime: now,
+    updateTime: now(), createTime: now(),
     title: name.toLowerCase(), description: extra.description || '',
     display_title: name,
     creator: person(ownerUuid), modifier: person(ownerUuid), owner: person(ownerUuid),
