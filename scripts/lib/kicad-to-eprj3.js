@@ -397,6 +397,36 @@ function footprintPadHole(pad) {
   return { holeType: 'ROUND', width: kicadToEprj3(d), height: kicadToEprj3(d), cornerRadius: 0 };
 }
 
+// Openings in the solder mask and in the paste, from the layers of the pad.
+// null follows the rule of the board. As soon as one of the four values is a
+// number, the client does not use the rule for the other three, and an SMD pad
+// needs the same number for the two sides.
+const CLOSED = -1000; // mil; an opening that is smaller by this much is closed
+const TEMPLATE_MASK = 2; // mil; solder mask rule in pcb-config.json
+
+function footprintPadExpansions(pad, opts = {}) {
+  const layers = pad.layers || [];
+  const thru = (pad.type || '').includes('thru_hole');
+  const on = (side, kind) => layers.some(l => l === `${side}.${kind}` || l === `*.${kind}` || l === `F&B.${kind}`);
+  const open = (kind, side) => thru ? on(side, kind) : on('F', kind) || on('B', kind);
+  const [top, bottom] = opts.isBack ? ['B', 'F'] : ['F', 'B'];
+  const rule = open('Mask', top) && open('Mask', bottom)
+    && open('Paste', top) === !thru && open('Paste', bottom) === !thru
+    && pad.maskMargin == null && pad.pasteMargin == null;
+  if (rule || !layers.length) {
+    return { topSolderExpansion: null, bottomSolderExpansion: null, topPasteExpansion: null, bottomPasteExpansion: null };
+  }
+  const mask = pad.maskMargin != null ? kicadToEprj3(pad.maskMargin)
+    : opts.maskMargin != null ? kicadToEprj3(opts.maskMargin) : TEMPLATE_MASK;
+  const paste = kicadToEprj3(pad.pasteMargin ?? opts.pasteMargin ?? 0);
+  return {
+    topSolderExpansion: open('Mask', top) ? mask : CLOSED,
+    bottomSolderExpansion: open('Mask', bottom) ? mask : CLOSED,
+    topPasteExpansion: open('Paste', top) ? paste : CLOSED,
+    bottomPasteExpansion: open('Paste', bottom) ? paste : CLOSED
+  };
+}
+
 function footprintPadRecord(pad, opts = {}) {
   const [x, y] = pad.at && pad.at.length >= 2 ? pad.at : [0, 0];
   const [w, h] = pad.size && pad.size.length >= 2 ? pad.size : [1, 1];
@@ -420,8 +450,7 @@ function footprintPadRecord(pad, opts = {}) {
       relativeAngle: parseFloat(pad.drillOval) > parseFloat(pad.drill) ? 90 : 0,
       plated: (pad.type || 'smd') !== 'np_thru_hole',
       padType: 'NORMAL',
-      topSolderExpansion: 2, bottomSolderExpansion: 2,
-      topPasteExpansion: 0, bottomPasteExpansion: 0,
+      ...footprintPadExpansions(pad, opts),
       connectMode: null, spokeSpace: null, spokeWidth: null, spokeAngle: null,
       unusedInnerLayers: [], padLen: 0, attrsMap: {}, propagationDelay: 0,
       locked: false, zIndex: opts.zIndex
@@ -673,7 +702,9 @@ function buildFootprintRecords(kicadFp, opts = {}) {
     ticket++;
     const padId = 'e' + randId();
     padIds.push({ num: pad.number || '', id: padId });
-    records.push(footprintPadRecord(pad, { ticket, id: padId, zIndex: ticket, isBack }));
+    records.push(footprintPadRecord(pad, {
+      ticket, id: padId, zIndex: ticket, isBack, maskMargin: opts.maskMargin, pasteMargin: opts.pasteMargin
+    }));
   }
 
   // Library-style ATTRs (official footprint docs carry Footprint/Designator placeholders)

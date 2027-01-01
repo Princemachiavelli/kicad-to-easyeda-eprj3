@@ -304,10 +304,21 @@ function extractPadPrimitive(prim) {
   return null;
 }
 
+// (solder_mask_margin X) / (solder_paste_margin X) in mm; null when not given.
+function marginOf(node, name) {
+  const value = findSub(node, name);
+  return value && Number.isFinite(parseFloat(value[0])) ? parseFloat(value[0]) : null;
+}
+
 function extractPads(node) {
   const pads = [];
+  // A margin of the footprint applies to its pads that have no own margin.
+  const maskMargin = marginOf(node, 'solder_mask_margin');
+  const pasteMargin = marginOf(node, 'solder_paste_margin');
   for (const it of node.slice(1)) if (Array.isArray(it) && it[0].v === 'pad') {
     const pad = { number: it[1]?.v || '', type: it[2]?.v || 'smd', shape: it[3]?.v || 'rect', at: [], size: [], layers: [], angle: 0, netName: '', drill: null, drillOval: null, roundrectRatio: 0 };
+    pad.maskMargin = marginOf(it, 'solder_mask_margin') ?? maskMargin;
+    pad.pasteMargin = marginOf(it, 'solder_paste_margin') ?? pasteMargin;
     for (const sub of it.slice(1)) {
       if (!Array.isArray(sub)) continue;
       const sh = sub[0].v;

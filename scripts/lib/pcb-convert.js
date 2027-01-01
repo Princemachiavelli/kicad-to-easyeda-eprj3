@@ -75,6 +75,15 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     }
   }
 
+  // Openings of the pads in the solder mask and in the paste (mm)
+  const setup = root.slice(1).find(n => Array.isArray(n) && n[0].v === 'setup') || [];
+  const setupMargin = name => {
+    const value = findSub(setup, name);
+    return value && Number.isFinite(parseFloat(value[0])) ? parseFloat(value[0]) : null;
+  };
+  const maskMargin = setupMargin('pad_to_mask_clearance');
+  const pasteMargin = setupMargin('pad_to_paste_clearance');
+
   const libDocs = [];
   const usedFps = {};
   function ensureFootprintDoc(name, fpData) {
@@ -88,7 +97,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     const docUuid = uuid(16);
     const devUuid = uuid(16);
     // Library docs carry no instance nets — nets are wired per placement via PAD_NET.
-    const { records: fpRecs, pads } = buildFootprintRecords({ name, pads: anonymized.pads, shapes: anonymized.shapes, value: fpData.value, isBack });
+    const { records: fpRecs, pads } = buildFootprintRecords({ name, pads: anonymized.pads, shapes: anonymized.shapes, value: fpData.value, isBack }, { maskMargin, pasteMargin });
     libDocs.push(docHead('FOOTPRINT', docUuid), metaRec(name), ...fpRecs);
     libDocs.push(docHead('DEVICE', devUuid), metaRec(name, { images: [], attributes: { Symbol: '', Footprint: docUuid } }));
     usedFps[key] = { docUuid, devUuid, pads };
@@ -165,6 +174,14 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
       if (minViaDia != null) ctx.minRadius = Math.round((minViaDia / 2) * 10000) / 10000;
       if (minHole != null) ctx.minInner = Math.round((minHole / 2) * 10000) / 10000;
       rec.body = { ...r.body, ruleContext: ctx };
+    }
+    for (const [id, margin] of [
+      ['["RULE","SOLDER","solderMaskExpansion"]', maskMargin],
+      ['["RULE","PASTE","pasteMaskExpansion"]', pasteMargin]
+    ]) {
+      if (r.type !== 'RULE' || r.id !== id || margin == null) continue;
+      const ruleContext = { ...r.body.ruleContext, padTopExpan: toMil(margin), padBotExpan: toMil(margin) };
+      rec.body = { ...r.body, ruleContext };
     }
     return rec;
   });
