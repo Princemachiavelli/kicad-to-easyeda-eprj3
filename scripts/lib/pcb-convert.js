@@ -5,9 +5,9 @@
 const fs = require('fs');
 const path = require('path');
 const {
-  parse: parseSex, extractPts, extractPads, extractArc,
+  parse: parseSex, extractPts, extractPads, extractFpShapes, extractArc,
   findSub, findSubNode, findFlags, collectProperties,
-  findAtXY, findValue, strokeWidthOf
+  findAtXY, findValue, strokeWidthOf, isFilled
 } = require('./kicad');
 const {
   buildFootprintRecords, flipY, arcSweep
@@ -234,6 +234,19 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     return ticket;
   };
   const pcbLineCommon = { partitionId: '', groupId: 0, locked: false, zIndex: -1 };
+  // Closed gr_ shape: its outline, and an area where KiCad fills it. An area
+  // has no line width, so a filled shape with a line width needs the two.
+  const pushShape = (node, layerId, path) => {
+    const filled = isFilled(node);
+    const width = toMil(strokeWidthOf(node, 0.15));
+    if (filled) {
+      push('FILL', {
+        ...pcbLineCommon, netName: '', layerId, width: 0.2, fillStyle: 'SOLID',
+        path: Array.isArray(path[0]) ? path : [path], isBridgingCopper: false, networkList: [], refs: []
+      });
+    }
+    if (!filled || width > 0) push('POLY', { ...pcbLineCommon, netName: '', layerId, width, path, polyType: 'NORMAL' });
+  };
 
   for (const node of root.slice(1)) {
     if (!Array.isArray(node)) continue;
@@ -353,7 +366,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         const x1 = toMil(s[0]), y1 = flipY(s[1]), x2 = toMil(e[0]), y2 = flipY(e[1]);
         const path = [x1, y1, 'L', x2, y1, x2, y2, x1, y2, x1, y1];
         if (isEdge) outlinePaths.push(path);
-        else push('POLY', { ...pcbLineCommon, netName: '', layerId: layerToId(lname), width: toMil(strokeWidthOf(node, 0.15)), path, polyType: 'NORMAL' });
+        else pushShape(node, layerToId(lname), path);
       } else if (head === 'gr_circle') {
         const c = findSub(node, 'center');
         const e = findSub(node, 'end');
@@ -363,7 +376,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         if (isEdge) {
           outlinePaths.push([['CIRCLE', cx, cy, r, 1]]);
         } else {
-          push('POLY', { ...pcbLineCommon, netName: '', layerId: layerToId(lname), width: toMil(strokeWidthOf(node, 0.15)), path: [['CIRCLE', cx, cy, r, 1]], polyType: 'NORMAL' });
+          pushShape(node, layerToId(lname), [['CIRCLE', cx, cy, r, 1]]);
         }
       } else if (head === 'gr_poly') {
         const pts = extractPts(node);
@@ -372,7 +385,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         for (const p of pts) flat.push(toMil(p.x), flipY(p.y));
         const path = [flat[0], flat[1], 'L', ...flat.slice(2), flat[0], flat[1]];
         if (isEdge) outlinePaths.push(path);
-        else push('POLY', { ...pcbLineCommon, netName: '', layerId: layerToId(lname), width: toMil(strokeWidthOf(node, 0.15)), path, polyType: 'NORMAL' });
+        else pushShape(node, layerToId(lname), path);
       } else if (head === 'bezier' || head === 'gr_curve') {
         // The host's POLY outline decoder only understands L/ARC/CARC and
         // throws on 'C', so sample the cubic Bezier into line segments instead
@@ -889,42 +902,6 @@ function chainSegments(segments) {
     chains.push(chain);
   }
   return chains;
-}
-
-function extractFpShapes(node) {
-  const out = [];
-  for (const it of node.slice(1)) {
-    if (!Array.isArray(it)) continue;
-    const h = it[0].v;
-    if (h === 'fp_line' || h === 'fp_rect') {
-      const xy = findSub(it, 'start');
-      const xy2 = findSub(it, 'end');
-      const layerArr = findSub(it, 'layer');
-      out.push({
-        kind: h,
-        x1: xy ? +xy[0] : 0, y1: xy ? +xy[1] : 0,
-        x2: xy2 ? +xy2[0] : 0, y2: xy2 ? +xy2[1] : 0,
-        layer: layerArr ? layerArr[0] : 'F.SilkS',
-        width: strokeWidthOf(it, 0.15)
-      });
-    } else if (h === 'fp_circle') {
-      const c = findSub(it, 'center');
-      const e = findSub(it, 'end');
-      const layerArr = findSub(it, 'layer');
-      if (!c || !e) continue;
-      const r = Math.hypot(+e[0] - +c[0], +e[1] - +c[1]);
-      out.push({ kind: h, cx: +c[0], cy: +c[1], r, layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15) });
-    } else if (h === 'fp_arc') {
-      const a = require('./kicad').extractArc(it);
-      const layerArr = findSub(it, 'layer');
-      if (a.mx == null) continue;
-      out.push({ kind: h, ...a, layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15) });
-    } else if (h === 'fp_poly') {
-      const layerArr = findSub(it, 'layer');
-      out.push({ kind: h, pts: extractPts(it), layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15) });
-    }
-  }
-  return out;
 }
 
 function extractFpTexts(node) {

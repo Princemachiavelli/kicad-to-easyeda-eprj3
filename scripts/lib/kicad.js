@@ -264,6 +264,17 @@ function strokeWidthOf(node, fallback) {
   return fallback;
 }
 
+// Does KiCad fill this fp_/gr_ shape? Files from before KiCad 6 have no (fill ...):
+// there, each polygon is filled, and a rectangle or circle with a line width of 0.
+function isFilled(node) {
+  const fill = findSubNode(node, 'fill');
+  if (!fill) {
+    return /_poly$/.test(node[0].v) || (/_(rect|circle)$/.test(node[0].v) && strokeWidthOf(node, 1) === 0);
+  }
+  const value = Array.isArray(fill[1]) ? fillType(fill) : fill[1]?.v;
+  return value === 'yes' || value === 'solid';
+}
+
 // (pad "<num>" <smd|thru_hole|np_thru_hole> <rect|circle|oval|roundrect|custom|trapezoid> ...)
 // Custom-pad primitive (inside (primitives ...)): keep the local mm geometry,
 // stroke width and fill; buildFootprintRecords converts it to copper FILL/POLY.
@@ -366,7 +377,7 @@ function extractFpShapes(node) {
         x1: xy ? +xy[0] : 0, y1: xy ? +xy[1] : 0,
         x2: xy2 ? +xy2[0] : 0, y2: xy2 ? +xy2[1] : 0,
         layer: layerArr ? layerArr[0] : 'F.SilkS',
-        width: strokeWidthOf(it, 0.15)
+        width: strokeWidthOf(it, 0.15), fill: h === 'fp_rect' && isFilled(it)
       });
     } else if (h === 'fp_circle') {
       const c = findSub(it, 'center');
@@ -374,7 +385,7 @@ function extractFpShapes(node) {
       const layerArr = findSub(it, 'layer');
       if (!c || !e) continue;
       const r = Math.hypot(+e[0] - +c[0], +e[1] - +c[1]);
-      out.push({ kind: h, cx: +c[0], cy: +c[1], r, layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15) });
+      out.push({ kind: h, cx: +c[0], cy: +c[1], r, layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15), fill: isFilled(it) });
     } else if (h === 'fp_arc') {
       const a = extractArc(it);
       const layerArr = findSub(it, 'layer');
@@ -382,7 +393,7 @@ function extractFpShapes(node) {
       out.push({ kind: h, ...a, layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15) });
     } else if (h === 'fp_poly') {
       const layerArr = findSub(it, 'layer');
-      out.push({ kind: h, pts: extractPts(it), layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15) });
+      out.push({ kind: h, pts: extractPts(it), layer: layerArr ? layerArr[0] : 'F.SilkS', width: strokeWidthOf(it, 0.15), fill: isFilled(it) });
     }
   }
   return out;
@@ -480,5 +491,5 @@ module.exports = {
   extractPts, extractArc, extractXY, strokeInfo, fillType,
   findSub, findSubNode, findChildValue, findFlags, collectProperties,
   findAtXY, findValue,
-  strokeWidthOf, extractPads, extractFpShapes, extractFpTexts, extractFootprintNode
+  strokeWidthOf, isFilled, extractPads, extractFpShapes, extractFpTexts, extractFootprintNode
 };

@@ -569,46 +569,20 @@ function buildFootprintRecords(kicadFp, opts = {}) {
     const lname = sh.layer || 'F.SilkS';
     // Fab/Courtyard/annotation graphics land on the Document layer (13)
     const layerId = /SilkS$/.test(lname) ? silkLayerId(lname) : 13;
-    const width = Math.max(1, Math.round(kicadToEprj3(parseFloat(sh.width) || 0.15)));
+    // A filled shape can have a line width of 0; any other line needs one.
+    const width = kicadToEprj3(parseFloat(sh.width) || (sh.fill ? 0 : 0.15));
+    let path;
     if (sh.kind === 'fp_line') {
-      records.push({
-        head: { type: 'POLY', ticket, id: 'e' + randId() },
-        body: {
-          groupId: 0, netName: '', layerId, width,
-          path: [kicadToEprj3(sh.x1), flipY(sh.y1), 'L', kicadToEprj3(sh.x2), flipY(sh.y2)],
-          locked: false, zIndex: ticket, polyType: 'NORMAL'
-        }
-      });
+      path = [kicadToEprj3(sh.x1), flipY(sh.y1), 'L', kicadToEprj3(sh.x2), flipY(sh.y2)];
     } else if (sh.kind === 'fp_rect') {
       const x1 = kicadToEprj3(sh.x1), y1 = flipY(sh.y1), x2 = kicadToEprj3(sh.x2), y2 = flipY(sh.y2);
-      records.push({
-        head: { type: 'POLY', ticket, id: 'e' + randId() },
-        body: {
-          groupId: 0, netName: '', layerId, width,
-          path: [x1, y1, 'L', x2, y1, x2, y2, x1, y2, x1, y1],
-          locked: false, zIndex: ticket, polyType: 'NORMAL'
-        }
-      });
+      path = [x1, y1, 'L', x2, y1, x2, y2, x1, y2, x1, y1];
     } else if (sh.kind === 'fp_poly' && sh.pts && sh.pts.length > 2) {
       const flat = [];
       for (const p of sh.pts) flat.push(kicadToEprj3(p.x), flipY(p.y));
-      records.push({
-        head: { type: 'POLY', ticket, id: 'e' + randId() },
-        body: {
-          groupId: 0, netName: '', layerId, width,
-          path: [flat[0], flat[1], 'L', ...flat.slice(2), flat[0], flat[1]],
-          locked: false, zIndex: ticket, polyType: 'NORMAL'
-        }
-      });
+      path = [flat[0], flat[1], 'L', ...flat.slice(2), flat[0], flat[1]];
     } else if (sh.kind === 'fp_circle' && sh.r != null) {
-      records.push({
-        head: { type: 'POLY', ticket, id: 'e' + randId() },
-        body: {
-          groupId: 0, netName: '', layerId, width,
-          path: [['CIRCLE', kicadToEprj3(sh.cx), flipY(sh.cy), kicadToEprj3(sh.r), 1]],
-          locked: false, zIndex: ticket, polyType: 'NORMAL'
-        }
-      });
+      path = [['CIRCLE', kicadToEprj3(sh.cx), flipY(sh.cy), kicadToEprj3(sh.r), 1]];
     } else if (sh.kind === 'fp_arc' && sh.mx != null) {
       // The desktop client rejects a standalone ARC record inside a FOOTPRINT
       // document: the library doc fails to decode and the client silently drops
@@ -620,7 +594,6 @@ function buildFootprintRecords(kicadFp, opts = {}) {
       const x2 = kicadToEprj3(sh.x2), y2 = flipY(sh.y2);
       const { cx, cy, sweep } = arcSweep(x1, y1, mx, my, x2, y2);
       const angle = Math.round(sweep * 100) / 100;
-      let path;
       if (Math.abs(angle) === 360) {
         // TPCbArc.angle 0/±360 is rejected by the client's arcCheck. A closed
         // arc with a usable circumcenter becomes a CIRCLE sub-path; a degenerate
@@ -633,14 +606,28 @@ function buildFootprintRecords(kicadFp, opts = {}) {
       } else {
         path = [x1, y1, 'ARC', angle, x2, y2];
       }
+    }
+    if (!path) continue;
+    // An area has no line width: a filled shape with a line width needs the two.
+    if (sh.fill) {
       records.push({
-        head: { type: 'POLY', ticket, id: 'e' + randId() },
+        head: { type: 'FILL', ticket, id: 'e' + randId() },
         body: {
-          groupId: 0, netName: '', layerId, width, path,
-          locked: false, zIndex: ticket, polyType: 'NORMAL'
+          groupId: 0, netName: '', layerId, width: 0.2, fillStyle: 'SOLID',
+          path: Array.isArray(path[0]) ? path : [path],
+          locked: false, zIndex: ticket, isBridgingCopper: false, networkList: [], refs: []
         }
       });
+      if (!width) continue;
+      ticket++;
     }
+    records.push({
+      head: { type: 'POLY', ticket, id: 'e' + randId() },
+      body: {
+        groupId: 0, netName: '', layerId, width, path,
+        locked: false, zIndex: ticket, polyType: 'NORMAL'
+      }
+    });
   }
 
   // Custom-pad copper: KiCad custom pads are a union of primitives. Render them
