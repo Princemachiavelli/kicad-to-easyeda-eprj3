@@ -55,11 +55,36 @@ function readProjectDesign(pcbFile) {
       netclass: cls,
       minTrackWidth: rules.min_track_width,
       minViaDiameter: rules.min_via_diameter,
-      minHoleDiameter: rules.min_through_hole_diameter
+      minHoleDiameter: rules.min_through_hole_diameter,
+      clearance: Math.max(cls.clearance || 0, rules.min_clearance || 0),
+      edgeClearance: rules.min_copper_edge_clearance,
+      holeClearance: rules.min_hole_clearance
     };
   } catch (e) {
     return { netclass: {} };
   }
+}
+
+// Clearance and thermal relief of the zones in mm. EasyEDA has one rule for all
+// copper areas: the smallest values are used when the zones are different.
+function readZoneRules(root) {
+  const zones = root.slice(1).filter(n => Array.isArray(n) && n[0].v === 'zone' && !findSubNode(n, 'keepout'));
+  const smallest = (parent, name) => {
+    const values = new Set(zones.map(z => findSub(findSubNode(z, parent) || [], name)).filter(Boolean).map(v => parseFloat(v[0])));
+    if (values.size > 1) warn(`zones with different ${name}: the design rule has the smallest (${Math.min(...values)} mm)`);
+    return values.size ? Math.min(...values) : null;
+  };
+  // (connect_pads (clearance X)): thermal relief; with "yes": solid, "no": none,
+  // "thru_hole_only": solid for SMD pads
+  const modes = new Set(zones.map(z => (findSubNode(z, 'connect_pads') || [])[1]?.v || ''));
+  const mode = modes.size === 1 ? [...modes][0] : '';
+  return {
+    clearance: smallest('connect_pads', 'clearance'),
+    gap: smallest('fill', 'thermal_gap'),
+    spoke: smallest('fill', 'thermal_bridge_width'),
+    smd: { yes: 'DIRECT', thru_hole_only: 'DIRECT', no: 'NON_CONNECT' }[mode] || 'DIVERGENCE',
+    thru: { yes: 'DIRECT', no: 'NON_CONNECT' }[mode] || 'DIVERGENCE'
+  };
 }
 
 const MIL_PER_MM = 39.37007874015748;
@@ -143,6 +168,24 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
   const minViaDia = Number.isFinite(design.minViaDiameter) ? mil4(design.minViaDiameter) : null;
   const minHole = Number.isFinite(design.minHoleDiameter) ? mil4(design.minHoleDiameter) : null;
 
+  // Clearance table. Rows and columns: track, SMD pad, through hole pad, two kinds
+  // of test point, via, filled area (6), copper area (7), slot region, line, text,
+  // board outline (11), hole (12). Each row ends at its own column.
+  const zoneRules = readZoneRules(root);
+  const clearanceTable = table => table.map((row, n) => row.map((old, column) => {
+    const special = { 11: design.edgeClearance, 12: design.holeClearance }[n];
+    if (special > 0) return mil4(special);
+    if (n === 7 || column === 7) {
+      return zoneRules.clearance == null ? old : mil4(Math.max(zoneRules.clearance, design.clearance || 0));
+    }
+    return n < 7 && design.clearance > 0 ? mil4(design.clearance) : old;
+  }));
+  const thermalRelief = (layer, connType) => ({
+    ...layer, connType,
+    spoSpac: zoneRules.gap == null ? layer.spoSpac : mil4(zoneRules.gap),
+    spoWidth: zoneRules.spoke == null ? layer.spoWidth : mil4(zoneRules.spoke)
+  });
+
   const configRecords = PCB_CONFIG.map((r, i) => {
     const rec = { head: { type: r.type, ticket: 2 + i, id: r.id }, body: r.body };
     if (r.type === 'LAYER' && r.body.layerType === 'SIGNAL') {
@@ -166,6 +209,18 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         }))
       };
       rec.body = { ...r.body, ruleContext: ctx };
+    }
+    if (r.type === 'RULE' && r.id === '["RULE","SAFE","copperThickness1oz"]') {
+      const ruleContext = JSON.parse(JSON.stringify(r.body.ruleContext));
+      for (const layer of ruleContext.safeSpacing) layer.content = clearanceTable(layer.content);
+      rec.body = { ...r.body, ruleContext };
+    }
+    if (r.type === 'RULE' && r.id === '["RULE","COPPER","copperRegion"]') {
+      const ruleContext = JSON.parse(JSON.stringify(r.body.ruleContext));
+      const { sglPad, mulPad } = ruleContext; // SMD pads, through hole pads
+      sglPad.content = sglPad.content.map(l => thermalRelief(l, zoneRules.smd));
+      mulPad.content = mulPad.content.map(l => thermalRelief(l, zoneRules.thru));
+      rec.body = { ...r.body, ruleContext };
     }
     // Via defaults: EDA stores radii in mil; KiCad gives diameters in mm.
     if (r.type === 'RULE' && r.id === '["RULE","RADIUS","viaSize"]'
