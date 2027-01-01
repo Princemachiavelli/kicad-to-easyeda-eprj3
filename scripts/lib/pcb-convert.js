@@ -534,9 +534,8 @@ function flattenCubicBezier(flat) {
   return out;
 }
 
-// gr_text → PCB STRING record body
-function pcbString(node, val) {
-  const at = findSub(node, 'at');
+// Layer, size and justification of a board text or of a footprint field
+function textStyle(node) {
   const layerArr = findSub(node, 'layer');
   const layerId = layerToId(layerArr ? layerArr[0].replace(/ knockout$/, '') : 'F.SilkS');
   const eff = findSubNode(node, 'effects');
@@ -547,15 +546,49 @@ function pcbString(node, val) {
   const justify = eff ? findSub(eff, 'justify') : null;
   const h = justify && justify.includes('left') ? 'LEFT' : justify && justify.includes('right') ? 'RIGHT' : 'CENTER';
   const v = justify && justify.includes('top') ? 'TOP' : justify && justify.includes('bottom') ? 'BOTTOM' : 'MIDDLE';
-  const knockout = layerArr && layerArr[0] && /knockout/.test(layerArr[0]);
   return {
-    partitionId: '', groupId: 0, locked: false, zIndex: -1, layerId,
-    x: at ? toMil(at[0]) : 0, y: at ? flipY(at[1]) : 0,
-    text: val, fontFamily: 'default', fontSize,
+    layerId, fontSize,
     strokeWidth: thick ? Math.max(1, toMil(thick[0])) : 6,
     bold: font && findFlags(font, 'bold').length ? 1 : 0,
     italic: font && findFlags(font, 'italic').length ? 1 : 0,
-    origin: `${h}_${v}`,
+    origin: `${h}_${v}`
+  };
+}
+
+// The Reference field of a footprint: place, side and visibility of the designator
+function designatorText(node) {
+  const field = node.slice(1).find(n => Array.isArray(n) && (
+    (n[0].v === 'property' && n[1]?.v === 'Reference') || (n[0].v === 'fp_text' && n[1]?.v === 'reference')));
+  const offset = field && findSub(field, 'at');
+  if (!offset) return null;
+  const [x, y, angle] = findAtXY(node);
+  const [dx, dy, textAngle] = findAtXY(field);
+  const a = angle * Math.PI / 180;
+  const layerArr = findSub(field, 'layer');
+  const hidden = [field, findSubNode(field, 'effects') || []].some(n => n.slice(1).some(it =>
+    it.v === 'hide' || (Array.isArray(it) && it[0].v === 'hide' && it[1]?.v !== 'no')));
+  return {
+    ...textStyle(field),
+    // The offset turns with the footprint, but the angle is that on the board.
+    x: toMil(x + dx * Math.cos(a) + dy * Math.sin(a)),
+    y: flipY(y - dx * Math.sin(a) + dy * Math.cos(a)),
+    angle: ((textAngle % 360) + 360) % 360,
+    mirror: !!layerArr && /^B\./.test(layerArr[0]),
+    valueVisible: !hidden
+  };
+}
+
+// gr_text → PCB STRING record body
+function pcbString(node, val) {
+  const at = findSub(node, 'at');
+  const layerArr = findSub(node, 'layer');
+  const style = textStyle(node);
+  const { layerId } = style;
+  const knockout = layerArr && layerArr[0] && /knockout/.test(layerArr[0]);
+  return {
+    partitionId: '', groupId: 0, locked: false, zIndex: -1,
+    x: at ? toMil(at[0]) : 0, y: at ? flipY(at[1]) : 0,
+    text: val, fontFamily: 'default', ...style,
     // PCB angles are CCW on screen in both formats - pass KiCad's angle through.
     angle: (((parseFloat(at && at[2]) || 0) % 360) + 360) % 360,
     reverse: !!knockout, expansion: 0,
@@ -849,7 +882,11 @@ function convertFootprint(node, ctx) {
   body.push(pcbAttr(nextTicket(), compId, 'Footprint', lib.docUuid, null, null, false, compAngle, atTicket));
   body.push(pcbAttr(nextTicket(), compId, 'Device', lib.devUuid, null, null, false, compAngle, -1));
   const designator = texts.Reference || '';
-  if (designator) body.push(pcbAttr(nextTicket(), compId, 'Designator', designator, cx, cy, true, compAngle, atTicket));
+  if (designator) {
+    const attr = pcbAttr(nextTicket(), compId, 'Designator', designator, cx, cy, true, compAngle, atTicket);
+    Object.assign(attr.body, designatorText(node));
+    body.push(attr);
+  }
   lib.pads.forEach((p, idx) => {
     const netName = normNet(pads[idx] && pads[idx].netName);
     if (!netName) return;
