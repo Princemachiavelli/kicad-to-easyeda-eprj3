@@ -388,10 +388,13 @@ function footprintPadHole(pad) {
   if (!(pad.type || '').includes('thru_hole')) return null;
   const d = parseFloat(pad.drill);
   if (!isFinite(d) || d <= 0) return null;
-  // oval drills store their second diameter in drillOval
-  const w = pad.drillOval ? Math.max(d, parseFloat(pad.drillOval) || d) : d;
-  const h = pad.drillOval ? Math.min(d, parseFloat(pad.drillOval) || d) : d;
-  return { holeType: 'ROUND', width: kicadToEprj3(w), height: kicadToEprj3(h), cornerRadius: 0 };
+  // (drill oval X Y): a slot. EasyEDA wants the long side as the width and turns
+  // the slot inside the pad with relativeAngle, see footprintPadRecord.
+  const d2 = parseFloat(pad.drillOval) || d;
+  if (d2 !== d) {
+    return { holeType: 'SLOT', width: kicadToEprj3(Math.max(d, d2)), height: kicadToEprj3(Math.min(d, d2)) };
+  }
+  return { holeType: 'ROUND', width: kicadToEprj3(d), height: kicadToEprj3(d), cornerRadius: 0 };
 }
 
 function footprintPadRecord(pad, opts = {}) {
@@ -411,7 +414,7 @@ function footprintPadRecord(pad, opts = {}) {
       defaultPad: { padType: shape, width: kicadToEprj3(parseFloat(w)), height: kicadToEprj3(parseFloat(h)), radius: 0 },
       specialPad: [],
       padOffsetX: 0, padOffsetY: 0,
-      relativeAngle: 0,
+      relativeAngle: parseFloat(pad.drillOval) > parseFloat(pad.drill) ? 90 : 0,
       plated: (pad.type || 'smd') !== 'np_thru_hole',
       padType: 'NORMAL',
       topSolderExpansion: 2, bottomSolderExpansion: 2,
