@@ -23,9 +23,21 @@ const { instantiateFrameTemplate } = require('./frame-template');
 function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
   const root = parseSex(fs.readFileSync(srcFile, 'utf8'));
 
-  const paper = findChildValue(root, 'paper') || 'A4';
-  const pageH = PAGE_HEIGHT_UNITS[paper] || PAGE_HEIGHT_UNITS.A4;
-  if (!PAGE_HEIGHT_UNITS[paper]) warn(`unknown paper "${paper}", using A4 page height`);
+  // (paper "A4" [portrait]) or (paper "User" WIDTH HEIGHT)
+  const [paper = 'A4', ...paperArgs] = findSub(root, 'paper') || [];
+  const portrait = paperArgs.includes('portrait');
+  let sheetSize = PAPER_SIZE_MM[paper];
+  let pageH = PAGE_HEIGHT_UNITS[paper];
+  if (paper === 'User' && parseFloat(paperArgs[0]) > 0 && parseFloat(paperArgs[1]) > 0) {
+    sheetSize = paperArgs.slice(0, 2).map(parseFloat);
+  } else if (!sheetSize) {
+    warn(`unknown paper "${paper}", using A4`);
+    sheetSize = PAPER_SIZE_MM.A4;
+    pageH = PAGE_HEIGHT_UNITS.A4;
+  }
+  if (portrait) sheetSize = [sheetSize[1], sheetSize[0]];
+  // A multiple of 5 units (50 mil) keeps the pins on the grid of EasyEDA.
+  if (portrait || !pageH) pageH = Math.round(toSch(sheetSize[1]) / 5) * 5;
   const pageCount = opts.pageCount || 1;
 
   // KiCad title_block → the frame's title-block attrs (Company/Drawed/Version).
@@ -1112,7 +1124,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
       body: { ...r.body, parentId: frameCompId, value: frameValueOverrides[r.body.key] != null ? frameValueOverrides[r.body.key] : r.body.value, zIndex: ticket }
     });
   }
-  drawKicadFrame(rec, paper, pageH, {
+  drawKicadFrame(rec, sheetSize, pageH, {
     ...kicadFrameFields,
     sheetNo: String(sheet.zIndex || 1),
     sheetCount: String(pageCount),
@@ -1131,8 +1143,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
 // kicad-source-mirror common/page_layout/page_layout_default_description.cpp:
 // margins 10 mm, ref pitch 50 mm, title block 108×32 mm at the bottom-right,
 // all coordinates relative to the corners (default = bottom-right).
-function drawKicadFrame(rec, paper, pageH, f) {
-  const [W, H] = PAPER_SIZE_MM[paper] || PAPER_SIZE_MM.A4;
+function drawKicadFrame(rec, [W, H], pageH, f) {
   const M = 10; // margins in mm
   const X = mm => toSch(mm);
   const Y = mm => flipYSch(mm, pageH);
