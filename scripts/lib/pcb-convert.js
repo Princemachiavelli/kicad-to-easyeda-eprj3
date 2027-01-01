@@ -119,7 +119,9 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     // KiCad board footprints may share a library name but carry per-instance
     // edits (e.g. two Connect:1pin footprints with different custom pads), so
     // key the doc by name + geometry, not by name alone.
-    const anonymized = { ...fpData, pads: fpData.pads.map(p => ({ ...p, netName: '' })) };
+    // The third value of (at ...) is the rotation on the board; `angle` is the
+    // rotation in the footprint.
+    const anonymized = { ...fpData, pads: fpData.pads.map(p => ({ ...p, netName: '', at: p.at && p.at.slice(0, 2) })) };
     const isBack = !!fpData.isBack;
     const key = name + '\u0000' + (isBack ? 'B' : 'F') + '\u0000' + JSON.stringify({ pads: anonymized.pads, shapes: anonymized.shapes, value: fpData.value || '' });
     if (usedFps[key]) return usedFps[key];
