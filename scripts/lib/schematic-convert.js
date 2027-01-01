@@ -88,7 +88,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
   const libDocs = [];
   const symbolDocs = new Map(); // libId -> one SYMBOL doc holding every used PART/unit
   const usedDevices = {};
-  function ensureSymbolDoc(libId, footprintName, unit = 1, forcedPower = false) {
+  function ensureSymbolDoc(libId, footprintName, unit = 1, forcedPower = false, openPins = []) {
     const shortName = libId.split(':').pop();
     const libNode = findLibNode(libId);
     const libSym = libNode ? nodeSymbol(libNode, unit) : null;
@@ -108,7 +108,9 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
     // Multi-unit symbols must live in ONE SYMBOL document with one PART per
     // unit (EDA multi-part). Separate docs with the same partId made the
     // netlist drop the device entirely.
-    const docKey = libId + (forcedPower ? '\u0000P' : '');
+    // A no-connect mark is an attribute of the pin in this document, so parts
+    // with different open pins cannot share it.
+    const docKey = [libId, forcedPower ? 'P' : '', ...openPins].join('\u0000');
     let doc = symbolDocs.get(docKey);
     if (!doc) {
       doc = {
@@ -135,7 +137,8 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
         partId,
         partTitle: isPower ? '' : partId,
         isPower,
-        netName
+        netName,
+        openPins
       });
       // Extra units contribute only their PART block; CANVAS and the doc-level
       // Device/Symbol attrs are written once.
@@ -154,7 +157,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
     // with different Footprint properties (R1/R2), and each component must bind
     // to a device whose FootprintName matches. All units share the device.
     const fp = footprintName || '';
-    const devKey = libId + '\u0000' + fp;
+    const devKey = docKey + '\u0000' + fp;
     let dev = usedDevices[devKey];
     if (!dev) {
       const devUuid = uuid(16);
@@ -655,6 +658,43 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
     if (!portGroup) emitPinStub(cx, cy);
   };
 
+  const readInstance = node => {
+    const libId = findChildValue(node, 'lib_id');
+    const props = collectProperties(node);
+    // Reused sheets: the designator/unit live in the instance matching this
+    // page's path, not in the shared symbol properties.
+    const inst = readSymbolInstance(node, opts.instancePath);
+    // KiCad <=6: reference lives in the root file's symbol_instances table,
+    // keyed by the symbol uuid under this page's legacy path.
+    const legacy = opts.legacyRefs && opts.legacyRefs.get(
+      (opts.legacyPath || '/') + (findChildValue(node, 'uuid') || ''));
+    const unitArr = findSub(node, 'unit');
+    const unit = (inst && inst.unit) || (legacy && legacy.unit) || (unitArr ? parseInt(unitArr[0], 10) || 1 : 1);
+    const ref = (inst && inst.reference) || (legacy && legacy.reference) || props.Reference || '';
+    return { libId, props, unit, ref };
+  };
+
+  // no_connect → the pins under the marks: designator → pin numbers of all units
+  const openPins = new Map();
+  const pointKey = ([x, y]) => x.toFixed(3) + ',' + y.toFixed(3);
+  const marks = new Map(root.slice(1)
+    .filter(n => Array.isArray(n) && n[0].v === 'no_connect')
+    .map(n => [pointKey(findAtXY(n)), false]));
+  for (const node of marks.size ? root.slice(1) : []) {
+    if (!Array.isArray(node) || node[0].v !== 'symbol') continue;
+    const { libId, unit, ref } = readInstance(node);
+    const libNode = libId && findLibNode(libId);
+    if (!libNode) continue;
+    for (const pin of nodeSymbol(libNode, unit).pins) {
+      const key = pointKey(pinWorldAt(node, pin, findFlags(node, 'mirror'), findAtXY(node)[2]));
+      if (!marks.has(key)) continue;
+      marks.set(key, true);
+      if (!openPins.has(ref)) openPins.set(ref, new Set());
+      openPins.get(ref).add(pin.number);
+    }
+  }
+  for (const [point, used] of marks) if (!used) warn(`no_connect at ${point}: no pin there, skipped`);
+
   for (const node of root.slice(1)) {
     if (!Array.isArray(node)) continue;
     const head = node[0].v;
@@ -680,16 +720,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
       // keeps every resulting LINE in the same WIRE group.
       continue;
     } else if (head === 'no_connect') {
-      const [x, y] = findAtXY(node);
-      const cx = toSch(x), cy = pageY(y);
-      const h = 2.5; // half diagonal of the X marker (sch units = 0.635 mm)
-      const ncGroup = randId();
-      for (const [dx, dy] of [[h, h], [h, -h]]) {
-        rec('LINE', {
-          fillColor: null, fillStyle: null, strokeColor: null, strokeStyle: null, strokeWidth: 1,
-          startX: cx - dx, startY: cy - dy, endX: cx + dx, endY: cy + dy, lineGroup: ncGroup
-        });
-      }
+      continue; // an attribute of the pin, see openPins
     } else if (head === 'hierarchical_label') {
       emitNetport(node);
     } else if (head === 'label') {
@@ -827,19 +858,8 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
       // whose title is the child schematic name (EDA links by title).
       emitSheetBlock((opts.sheetNodes || [])[sheetNodeIdx++]);
     } else if (head === 'symbol') {
-      const libId = findChildValue(node, 'lib_id');
+      const { libId, props, unit, ref } = readInstance(node);
       if (!libId) continue;
-      const props = collectProperties(node);
-      // Reused sheets: the designator/unit live in the instance matching this
-      // page's path, not in the shared symbol properties.
-      const inst = readSymbolInstance(node, opts.instancePath);
-      // KiCad <=6: reference lives in the root file's symbol_instances table,
-      // keyed by the symbol uuid under this page's legacy path.
-      const legacy = opts.legacyRefs && opts.legacyRefs.get(
-        (opts.legacyPath || '/') + (findChildValue(node, 'uuid') || ''));
-      const unitArr = findSub(node, 'unit');
-      const unit = (inst && inst.unit) || (legacy && legacy.unit) || (unitArr ? parseInt(unitArr[0], 10) || 1 : 1);
-      const ref = (inst && inst.reference) || (legacy && legacy.reference) || props.Reference || '';
       const propMeta = readPropMeta(node);
       const refMeta = propMeta.Reference || {};
       const valMeta = propMeta.Value || {};
@@ -895,7 +915,7 @@ function convertSchematic(srcFile, dst, sch, sheet, opts = {}) {
         ? (props['Sim.Params'] || props.Value || '')
         : (props.Value || '');
       const forcedPower = /^#/.test(ref) && !!value;
-      const lib = ensureSymbolDoc(libId, props.Footprint || '', unit, forcedPower);
+      const lib = ensureSymbolDoc(libId, props.Footprint || '', unit, forcedPower, [...openPins.get(ref) || []].sort());
       const [x, y, rot] = findAtXY(node);
       const mirrors = findFlags(node, 'mirror');
       // KiCad (mirror y) = left-right flip = eprj3 isMirror; (mirror x) = top-bottom

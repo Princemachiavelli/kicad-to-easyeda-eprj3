@@ -332,6 +332,11 @@ function buildSymbolRecords(kicadSym, opts = {}) {
     pinAttr('Pin Type', PIN_TYPE_NAME[electric] || 'Undefined', {
       visible: false, x: null, y: null, rotation: 0, align: 'LEFT_BOTTOM', fontSize: null
     });
+    if ((opts.openPins || []).includes(pin.number)) {
+      pinAttr('NO_CONNECT', 'yes', {
+        visible: false, x: null, y: null, rotation: 0, align: 'LEFT_BOTTOM', fontSize: null
+      });
+    }
   }
 
   // Power flags: net name rendered at the far end of the graphics from the pin

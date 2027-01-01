@@ -18,7 +18,7 @@
  *
  * Primitive coverage (per KiCad file-format docs → EasyEDA file-format docs):
  *   Schematic: wire→WIRE+LINE, bus→BUS+LINE, bus_entry→BUSENTRY,
- *     junction→wire split only (no dot), no_connect→LINE×2,
+ *     junction→wire split only (no dot), no_connect→attribute of the pin,
  *     label→NET attr, global_label→net flag, hierarchical_label→net port,
  *     text/text_box→TEXT(+RECT), polyline/rectangle/circle/arc/bezier→POLY/RECT/
  *     CIRCLE/ARC/BEZIER, image→OBJ, hierarchical sheet→reuse block COMPONENT

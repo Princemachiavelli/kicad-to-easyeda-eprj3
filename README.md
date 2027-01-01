@@ -145,7 +145,7 @@ Output strictly follows the official format documentation from [easyeda-format-s
 | `wire` | `WIRE` + multiple `LINE` records sharing a `lineGroup` |
 | `bus` / `bus_entry` | `BUS` + `LINE` / `BUSENTRY` |
 | `junction` | Wire split/grouping point only (same `lineGroup`); no dot is drawn |
-| `no_connect` | Two `LINE` records (X marker) |
+| `no_connect` | `NO_CONNECT` attribute of the pin in the symbol |
 | `label` / `global_label` / `hierarchical_label` | `NET` attr on the wire group / net flag / net port |
 | `text` / `text_box` | `TEXT` (+ `RECT` border) |
 | `polyline` / `rectangle` / `circle` / `arc` / `bezier` | `POLY` / `RECT` / `CIRCLE` / `ARC` (center from three points) / `BEZIER`, with stroke/fill styles mapped |

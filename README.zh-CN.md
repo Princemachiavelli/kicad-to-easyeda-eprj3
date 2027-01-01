@@ -145,7 +145,7 @@ node dist/kicad-to-eprj3-<版本号>.js convert-lib <KiCad库目录> <输出.eli
 | `wire` | `WIRE` + 多条共享 `lineGroup` 的 `LINE` |
 | `bus` / `bus_entry` | `BUS` + `LINE` / `BUSENTRY` |
 | `junction` | 仅作为导线切分/分组依据（同一 `lineGroup`），不再生成圆点 |
-| `no_connect` | 两条 `LINE`（X 标记） |
+| `no_connect` | 符号引脚的 `NO_CONNECT` 属性 |
 | `label` / `global_label` / `hierarchical_label` | 导线组 `NET` 属性 / 网络标识（net flag）/ 网络端口（net port） |
 | `text` / `text_box` | `TEXT`（+ `RECT` 边框） |
 | `polyline` / `rectangle` / `circle` / `arc` / `bezier` | `POLY` / `RECT` / `CIRCLE` / `ARC`（三点求圆心）/ `BEZIER`，stroke/fill 样式同步映射 |

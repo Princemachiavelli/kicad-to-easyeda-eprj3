@@ -363,9 +363,8 @@ function main() {
       'junction dots are not converted to CIRCLE records');
     assert(pageDoc.records.some(r => r.type === 'CIRCLE' && r.body.fillStyle !== 'SOLID'),
       'schematic circle shapes are still converted');
-    const ncLines = pageDoc.records.filter(r => r.type === 'LINE' && r.body.strokeWidth === 1);
-    assert(ncLines.length === 2 && ncLines[0].body.lineGroup && ncLines[0].body.lineGroup === ncLines[1].body.lineGroup,
-      'no_connect becomes two LINE records sharing a group id');
+    assert(!pageDoc.records.some(r => r.type === 'LINE' && r.body.strokeWidth === 1),
+      'no_connect is an attribute of the pin, not LINE records without a wire');
     assert(pageDoc.records.some(r => r.type === 'ATTR' && r.body.key === 'Global Net Name' && r.body.value === 'GLOB'),
       'global_label becomes a global net flag (Global Net Name)');
     const txt = pageDoc.records.find(r => r.type === 'TEXT' && r.body.value === 'hello');
