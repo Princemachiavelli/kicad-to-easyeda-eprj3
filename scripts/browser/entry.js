@@ -10,6 +10,7 @@
  */
 const { convertProject } = require('../lib/convert-project');
 const { convertLibrary } = require('../lib/convert-lib');
+const { ARGUMENTS, cliProject } = require('../lib/cli-project');
 const { resetWarnings, setWarnSink } = require('../lib/convert-util');
 const { VirtualFs } = require('./vfs');
 const { setActiveFs } = require('./active-fs');
@@ -24,11 +25,6 @@ if (env.isNode) {
   if (env.nodeFs) setNodeFs(env.nodeFs);
   if (env.nodePath) setNodePath(env.nodePath);
 }
-
-const PROJECT_SCHEMA = [
-  { name: 'project-name', hasValue: true, desc: 'Override project name' },
-  { name: 'pour-fineness', hasValue: true, desc: 'Widest pen for copper pours in mil, 1-8 (default 8; always below the minimum width of the zone)' }
-];
 
 /**
  * Browser conversion: files are [{ path, data:Uint8Array }] relative to the
@@ -102,23 +98,6 @@ function zipProjects(results) {
 
 // ---- Node CLI ------------------------------------------------------------
 
-async function cliProject(argv) {
-  const usage = 'kicad-to-eprj3.js convert <KiCadProjectDir> <eprj3Dir> [--project-name <name>] [--pour-fineness <1-8>]';
-  const { opts, positional } = parseArgs(argv, PROJECT_SCHEMA);
-  const [srcArg, dstArg] = positional;
-  if (!srcArg || !dstArg) { printHelp(usage, PROJECT_SCHEMA); die('Missing <KiCadProjectDir> or <eprj3Dir>', 1); }
-  const result = await convertProject(srcArg, dstArg, {
-    projectName: opts['project-name'] ? String(opts['project-name']) : undefined,
-    pourFineness: opts['pour-fineness'] === undefined ? 8 : Number(opts['pour-fineness']),
-    log: msg => console.log(msg)
-  });
-  if (result.warnings > 30) console.warn(`  warn: ... ${result.warnings} warnings total`);
-  if (result.failures.length) {
-    console.error(`\n${result.failures.length} PCB(s) failed; the remaining project was written.`);
-    process.exitCode = 1;
-  }
-}
-
 function cliLibrary(argv) {
   const usage = 'kicad-to-eprj3.js convert-lib <KiCadLibDir> <output.elibz2> [--name <LibName>]';
   const schema = [{ name: 'name', hasValue: true, desc: 'Override package/elibu base name' }];
@@ -137,13 +116,13 @@ function runCli() {
   if (!sub || sub === 'help' || sub === '--help' || sub === '-h') {
     console.log([`kicad-to-eprj3 v${VERSION}`, '',
       'Usage:',
-      '  kicad-to-eprj3.js convert <KiCadProjectDir> <eprj3Dir> [--project-name <name>] [--pour-fineness <1-8>]',
+      `  kicad-to-eprj3.js ${ARGUMENTS}`,
       '  kicad-to-eprj3.js convert-lib <KiCadLibDir> <output.elibz2> [--name <LibName>]',
       '  kicad-to-eprj3.js help'].join('\n'));
     return;
   }
   if (sub === 'convert') {
-    cliProject(argv.slice(3)).catch(err => die(err.stack || err.message, 1));
+    cliProject('kicad-to-eprj3.js', argv.slice(3)).catch(err => die(err.stack || err.message, 1));
   } else if (sub === 'convert-lib') {
     try { cliLibrary(argv.slice(3)); } catch (err) { die(err.stack || err.message, 1); }
   } else {

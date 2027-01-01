@@ -37,33 +37,14 @@
  * browser/standalone build); this file is only the Node CLI wrapper.
  */
 
-const { parseArgs, printHelp, die } = require('./lib/utils');
-const { convertProject } = require('./lib/convert-project');
-
-const schema = [
-  { name: 'project-name', hasValue: true, desc: 'Override project name' },
-  { name: 'pour-fineness', hasValue: true, desc: 'Widest pen for copper pours in mil, 1-8 (default 8; always below the minimum width of the zone)' }
-];
+const { die } = require('./lib/utils');
+const { cliProject, printProjectHelp } = require('./lib/cli-project');
 
 async function main() {
-  const usage = 'convert-kicad.js convert <KiCadProjectDir> <eprj3Dir> [--project-name <name>] [--pour-fineness <1-8>]';
   const sub = process.argv[2];
-  if (!sub || sub === 'help') { printHelp(usage, schema); process.exit(sub ? 0 : 1); }
+  if (!sub || sub === 'help') { printProjectHelp('convert-kicad.js'); process.exit(sub ? 0 : 1); }
   if (sub !== 'convert') die(`Unknown command: ${sub}`);
-  const { opts, positional } = parseArgs(process.argv.slice(3), schema);
-  const [srcArg, dstArg] = positional;
-  if (!srcArg || !dstArg) { printHelp(usage, schema); die('Missing <KiCadProjectDir> or <eprj3Dir>', 1); }
-
-  const result = await convertProject(srcArg, dstArg, {
-    projectName: opts['project-name'] ? String(opts['project-name']) : undefined,
-    pourFineness: opts['pour-fineness'] === undefined ? 8 : Number(opts['pour-fineness']),
-    log: msg => console.log(msg)
-  });
-  if (result.warnings > 30) console.warn(`  warn: ... ${result.warnings} warnings total`);
-  if (result.failures.length) {
-    console.error(`\n${result.failures.length} PCB(s) failed; the remaining project was written.`);
-    process.exitCode = 1;
-  }
+  await cliProject('convert-kicad.js', process.argv.slice(3));
 }
 
 main().catch(err => die(err.stack || err.message, 1));
