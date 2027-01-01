@@ -66,6 +66,7 @@ Options:
 
 - `--bom <file>`: BOM for JLCPCB as CSV, with the columns `Designator` (`R1,R2`), `JLCPCB Part #` and, optionally, `Manufacturer Part`. Adds these numbers to the parts of the schematic and of the board. Parts that are not in the file are not in the BOM of EasyEDA.
 - `--cpl <file>`: placement file for JLCPCB as CSV, with the columns `Designator`, `Mid X`, `Mid Y`, `Layer` and `Rotation`. The parts get these positions and rotations, and their footprints the opposite change, so nothing moves on the board and the placement file of EasyEDA is correct for JLCPCB (only parts on the top side).
+- `--kicad-cli <path>`: the `kicad-cli` program of KiCad 8 or later. Converts the texts of the board (`gr_text`) to lines as KiCad draws them, because the fonts of EasyEDA have other widths. Without it, the texts stay texts that can be changed.
 
 ### 2) KiCad library directory → EasyEDA Pro library package (.elibz2)
 

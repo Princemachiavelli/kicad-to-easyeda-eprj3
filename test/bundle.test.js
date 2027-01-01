@@ -44,6 +44,13 @@ async function main() {
     assert(typeof api.convertProject === 'function' && typeof api.convertProjectFiles === 'function'
       && typeof api.zipStore === 'function', 'bundle exposes the conversion API');
 
+    // The bundle replaces fs by a facade, which needs all functions that lib uses.
+    const facade = require('../scripts/browser/node-shims/fs');
+    const lib = path.join(ROOT, 'scripts', 'lib');
+    const source = fs.readdirSync(lib).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(lib, f), 'utf8')).join('\n');
+    const absent = [...new Set([...source.matchAll(/\bfs\.([a-zA-Z]+)/g)].map(m => m[1]))].filter(f => !(f in facade));
+    assert(absent.length === 0, 'the fs facade has every function that the converter uses', absent.join(', '));
+
     // ---- Node CLI ----
     const outDir = path.join(tmp, 'cli-out');
     const cli = run([BUNDLE, 'convert', EXAMPLE, outDir, '--project-name', 'kicad-project']);

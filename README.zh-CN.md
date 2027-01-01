@@ -66,6 +66,7 @@ Created eprj3 project at D:/…/eprj3
 
 - `--bom <文件>`：嘉立创 SMT 用的 BOM（CSV），列为 `Designator`（`R1,R2`）、`JLCPCB Part #`，以及可选的 `Manufacturer Part`。这些编号会写入原理图和 PCB 的器件；文件中没有的器件不加入 BOM。
 - `--cpl <文件>`：嘉立创 SMT 用的坐标文件（CSV），列为 `Designator`、`Mid X`、`Mid Y`、`Layer`、`Rotation`。器件采用其中的坐标和角度，封装做相反的变换，因此板上图形不动，EasyEDA 导出的坐标文件可直接用于嘉立创（仅限顶层器件）。
+- `--kicad-cli <路径>`：KiCad 8 或更高版本的 `kicad-cli` 程序。把 PCB 文字（`gr_text`）转换为与 KiCad 绘制一致的线条，因为 EasyEDA 的字体宽度不同。不使用该选项时，文字仍为可编辑文字。
 
 ### 2) KiCad 库目录 → 嘉立创EDA库包 .elibz2
 

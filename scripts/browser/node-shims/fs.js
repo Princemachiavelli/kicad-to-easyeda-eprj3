@@ -19,5 +19,9 @@ module.exports = {
   mkdirSync: (...a) => impl().mkdirSync(...a),
   unlinkSync: (...a) => impl().unlinkSync(...a),
   readdirSync: (...a) => impl().readdirSync(...a),
-  statSync: (...a) => impl().statSync(...a)
+  statSync: (...a) => impl().statSync(...a),
+  // Only in Node: for the options that start other programs
+  mkdtempSync: (...a) => impl().mkdtempSync(...a),
+  copyFileSync: (...a) => impl().copyFileSync(...a),
+  rmSync: (...a) => impl().rmSync(...a)
 };

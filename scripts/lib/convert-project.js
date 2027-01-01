@@ -149,7 +149,7 @@ async function convertProject(srcArg, dstArg, opts = {}) {
     const pcb = project.ensurePcb(`PCB${pcbIdx++}`);
     const file = project.pcbFile(pcb);
     try {
-      convertPcb(path.join(src, pcbFile), file, pcb, { pourFineness });
+      convertPcb(path.join(src, pcbFile), file, pcb, { pourFineness, kicadCli: opts.kicadCli });
       project.save();
       pcbResults.push({ file: pcbFile, output: file, failed: false });
       log(`  pcb: ${pcbFile} -> ${file}`);

@@ -13,6 +13,7 @@ const {
   buildFootprintRecords, flipY, arcSweep
 } = require('./kicad-to-eprj3');
 const { uuid, randId, writeRecords } = require('./eprj3');
+const { drawTexts } = require('./kicad-text');
 const { findViolation } = require('./hostpath');
 const { splitRing, inset, groupRings } = require('./polygon');
 const { toMil, r2, docHead, metaRec, nextGge, warn } = require('./convert-util');
@@ -468,6 +469,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
         }
       }
     } else if (head === 'gr_text') {
+      if (opts.kicadCli) continue; // see below: the lines of all texts
       const val = typeof node[1]?.v === 'string' ? node[1].v : '';
       if (!val) continue;
       push('STRING', pcbString(node, val));
@@ -477,6 +479,19 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
       convertZone(node, { netNames, usedNets, push, pourFineness, copperLayerNames, version });
     } else if (!['kicad_pcb', 'version', 'generator', 'generator_version', 'general', 'paper', 'title_block', 'layers', 'setup', 'net', 'property', 'images', 'group', 'embedded_fonts'].includes(head)) {
       warn(`pcb: unhandled "${head}" skipped`);
+    }
+  }
+
+  if (opts.kicadCli) {
+    for (const [layer, { lines, areas }] of drawTexts(root, srcFile, opts.kicadCli, path.dirname(dst))) {
+      const common = { ...pcbLineCommon, netName: '', layerId: layerToId(layer) };
+      const pathOf = ([first, ...others]) => [...first, 'L', ...others.flat()];
+      for (const { width, points } of lines) push('POLY', { ...common, width, path: pathOf(points), polyType: 'NORMAL' });
+      for (const points of areas) {
+        push('FILL', {
+          ...common, width: 0.2, fillStyle: 'SOLID', path: [pathOf(points)], isBridgingCopper: false, networkList: [], refs: []
+        });
+      }
     }
   }
 

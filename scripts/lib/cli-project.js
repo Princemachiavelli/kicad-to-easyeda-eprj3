@@ -10,7 +10,8 @@ const SCHEMA = [
   { name: 'project-name', hasValue: true, desc: 'Override project name' },
   { name: 'pour-fineness', hasValue: true, desc: 'Widest pen for copper pours in mil, 1-8 (default 8; always below the minimum width of the zone)' },
   { name: 'bom', hasValue: true, desc: 'BOM for JLCPCB (CSV: Designator, JLCPCB Part #, Manufacturer Part): adds the part numbers' },
-  { name: 'cpl', hasValue: true, desc: 'Placement file for JLCPCB (CSV: Designator, Mid X, Mid Y, Layer, Rotation): uses its positions and rotations' }
+  { name: 'cpl', hasValue: true, desc: 'Placement file for JLCPCB (CSV: Designator, Mid X, Mid Y, Layer, Rotation): uses its positions and rotations' },
+  { name: 'kicad-cli', hasValue: true, desc: 'The kicad-cli program: converts the texts of the board to lines, in the font of KiCad' }
 ];
 const ARGUMENTS = 'convert <KiCadProjectDir> <eprj3Dir> [options]';
 
@@ -26,6 +27,7 @@ async function cliProject(script, argv) {
     pourFineness: opts['pour-fineness'] === undefined ? 8 : Number(opts['pour-fineness']),
     bom: opts.bom,
     cpl: opts.cpl,
+    kicadCli: opts['kicad-cli'],
     log: msg => console.log(msg)
   });
   if (result.warnings > 30) console.warn(`  warn: ... ${result.warnings} warnings total`);
