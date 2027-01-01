@@ -27,7 +27,7 @@ if (env.isNode) {
 
 const PROJECT_SCHEMA = [
   { name: 'project-name', hasValue: true, desc: 'Override project name' },
-  { name: 'pour-fineness', hasValue: true, desc: 'Copper pour fill fineness 1-8 (default 8)' }
+  { name: 'pour-fineness', hasValue: true, desc: 'Widest pen for copper pours in mil, 1-8 (default 8; always below the minimum width of the zone)' }
 ];
 
 /**

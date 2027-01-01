@@ -14,6 +14,7 @@ const {
 } = require('./kicad-to-eprj3');
 const { uuid, randId, writeRecords } = require('./eprj3');
 const { findViolation } = require('./hostpath');
+const { splitRing, inset, groupRings } = require('./polygon');
 const { toMil, r2, docHead, metaRec, nextGge, warn } = require('./convert-util');
 const PCB_CONFIG = require('./pcb-config.json');
 
@@ -65,6 +66,7 @@ const MIL_PER_MM = 39.37007874015748;
 function convertPcb(srcFile, dst, pcb, opts = {}) {
   const pourFineness = opts.pourFineness || 8;
   const root = parseSex(fs.readFileSync(srcFile, 'utf8'));
+  const version = parseInt((findSub(root, 'version') || [])[0], 10) || 0;
 
   // (net <num> "<name>") table at board level
   const netNames = {};
@@ -413,7 +415,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     } else if (head === 'dimension') {
       convertDimension(node, push);
     } else if (head === 'zone') {
-      convertZone(node, { netNames, usedNets, push, pourFineness, copperLayerNames });
+      convertZone(node, { netNames, usedNets, push, pourFineness, copperLayerNames, version });
     } else if (!['kicad_pcb', 'version', 'generator', 'generator_version', 'general', 'paper', 'layers', 'setup', 'net', 'property', 'images', 'group', 'embedded_fonts'].includes(head)) {
       warn(`pcb: unhandled "${head}" skipped`);
     }
@@ -638,11 +640,23 @@ function convertDimension(node, push) {
 }
 
 // zone → POUR (+POURED per filled_polygon) or REGION for keepouts
-function convertZone(node, { netNames, usedNets, push, pourFineness, copperLayerNames = [] }) {
+//
+// EasyEDA draws the edge of a fill with a round pen of `fineness` mil, which
+// makes the copper larger by half of the pen. The stored fill is smaller by the
+// same distance. The pen must be thinner than the minimum width of the zone. One
+// mil less, because the areas of KiCad are some micrometers too narrow at round
+// corners.
+const PEN_GAP = 2000; // nm; else the pen touches the edge of a keep-out area
+
+function convertZone(node, { netNames, usedNets, push, pourFineness, copperLayerNames = [], version = 0 }) {
   // POUR.width is stored in mm in eprj3 files (real exports: 0.2) even though
   // every other PCB coordinate is mil.
   const minThick = findSub(node, 'min_thickness');
   const width = minThick ? parseFloat(minThick[0]) || 0.2 : 0.2;
+  // KiCad 5 has the same pen: its fills are already smaller.
+  const isKicad5 = version > 0 && version < 20200000 && !findSub(node, 'filled_areas_thickness');
+  const widest = Math.floor(toMil(width) + 1e-6) - (isKicad5 ? 0 : 1);
+  const pen = Math.max(1, Math.min(pourFineness || 8, widest));
   const nameArr = findSub(node, 'name');
   const prioArr = findSub(node, 'priority');
   const keepout = findSubNode(node, 'keepout');
@@ -728,7 +742,7 @@ function convertZone(node, { netNames, usedNets, push, pourFineness, copperLayer
       partitionId: '', groupId: 0, locked: false, zIndex: -1,
       netName, layerId: layerToId(lname), width,
       name: (nameArr && nameArr[0]) || `POUR${order + 1}`, order,
-      path: polys, pourType: { pourType: 'SOLID', fineness: pourFineness || 8 }, keepIsland: false
+      path: polys, pourType: { pourType: 'SOLID', fineness: pen }, keepIsland: false
     }, pourId);
     // poured fill results: one POURED per zone+layer, head id = ["POURED", pourId].
     // POURED.pourFill paths use the 0.254 mm unit (10 mil, like schematic data),
@@ -742,9 +756,14 @@ function convertZone(node, { netNames, usedNets, push, pourFineness, copperLayer
       if (fpLayer && fpLayer[0] !== lname) continue;
       const pts = extractPts(it);
       if (!pts || pts.length < 3) continue;
-      const flat = [];
-      for (const p of pts) flat.push(r2(toFillUnit(p.x)), r2(-toFillUnit(p.y)));
-      pourFill.push({ id: randId(), strokeWidth: 0, fill: true, path: [[flat[0], flat[1], 'L', ...flat.slice(2), flat[0], flat[1]]] });
+      const rings = splitRing(pts.map(p => [Math.round(p.x * 1e6), Math.round(-p.y * 1e6)]));
+      const fill = isKicad5 ? rings : inset(rings, pen * 25400 / 2 + PEN_GAP);
+      if (!fill || fill.length !== rings.length) {
+        warn(`zone on ${lname}: the copper has a part that is narrower than the pen of ${pen} mil`);
+      }
+      for (const area of groupRings(fill || rings)) {
+        pourFill.push({ id: randId(), strokeWidth: 0, fill: true, path: area.map(fillPath) });
+      }
     }
     if (pourFill.length) {
       push('POURED', { pourFill }, JSON.stringify(['POURED', pourId]));
@@ -770,9 +789,11 @@ function rectDescriptor(poly) {
   return ['R', minX, maxY, r2(maxX - minX), r2(maxY - minY), 0, 0];
 }
 
-// KiCad mm → 0.254 mm canvas unit (10 mil) — the POURED fill coordinate unit.
-function toFillUnit(mm) {
-  return mm / 0.254;
+// Ring in nanometers → closed path in 0.254 mm canvas units (10 mil), the
+// coordinate unit of POURED.
+function fillPath(ring) {
+  const [first, ...others] = ring.map(p => p.map(v => Math.round(v / 254) / 1000));
+  return [...first, 'L', ...others.flat(), ...first];
 }
 
 // Mirror a footprint-local geometry primitive across the X axis (y → -y) for

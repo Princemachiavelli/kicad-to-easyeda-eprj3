@@ -157,7 +157,7 @@ Output strictly follows the official format documentation from [easyeda-format-s
 | pad nets / oval drills | `PAD_NET` (component-pad binding) + `NET` index records / `holeType ROUND` width×height |
 | `segment` / `arc` (PCB traces) | `FILL` on the corresponding layer (straight tracks as closed thin polygons; track arcs as closed polygons with `ARC` segments) |
 | `via` | `VIA` (net, hole and pad diameters) |
-| `zone` | `POUR` (`pourType`/`keepIsland`) + one `POURED` per zone/layer (`pourFill`, head id linked to the `POUR`); keepouts → `REGION` (`regionType PROHIBIT` + `prohibitType`) |
+| `zone` | `POUR` (`pourType`/`keepIsland`) + one `POURED` per zone/layer (`pourFill`, head id linked to the `POUR`; smaller by half of the pen that EasyEDA draws it with); keepouts → `REGION` (`regionType PROHIBIT` + `prohibitType`) |
 | `dimension` (aligned/orthogonal/radial/leader) | `DIMENSION` (`dimensionType LENGTH-CONSTRAINT` + `controlDot`) |
 | `gr_line` / `gr_arc` / `gr_rect` / `gr_poly` / `gr_circle` / `bezier` | `LINE` / `ARC` / closed `POLY` (circles as `["CIRCLE",…]` paths, beziers as `"C"`-segment paths) |
 | `gr_text` | `STRING` (alignment origin, mirroring, knockout→reverse) |

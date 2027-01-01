@@ -423,8 +423,8 @@ function main() {
     const pour = pours.find(r => r.body.name === 'zone1');
     const pour2 = pours.find(r => r.body.name === 'zone2');
     const poured = pcbDoc.records.find(r => r.type === 'POURED');
-    assert(pour && pour.body.netName === 'VCC' && pour.body.layerId === 1 && pour.body.pourType.fineness === 8,
-      'zone becomes a POUR on F.Cu with its net (default fineness 8)');
+    assert(pour && pour.body.netName === 'VCC' && pour.body.layerId === 1 && pour.body.pourType.fineness === 6,
+      'zone becomes a POUR on F.Cu with its net (pen below the 0.2 mm minimum width)');
     assert(pour2 && pour2.body.netName === 'GND', 'zone (net "GND") keeps the name-string net');
     assert(poured && pour && poured.head.id === JSON.stringify(['POURED', pour.head.id]) && poured.body.pourFill.length >= 1,
       'filled_polygon becomes a POURED linked to the POUR');
