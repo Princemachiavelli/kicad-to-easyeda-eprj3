@@ -473,7 +473,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
       convertDimension(node, push);
     } else if (head === 'zone') {
       convertZone(node, { netNames, usedNets, push, pourFineness, copperLayerNames, version });
-    } else if (!['kicad_pcb', 'version', 'generator', 'generator_version', 'general', 'paper', 'layers', 'setup', 'net', 'property', 'images', 'group', 'embedded_fonts'].includes(head)) {
+    } else if (!['kicad_pcb', 'version', 'generator', 'generator_version', 'general', 'paper', 'title_block', 'layers', 'setup', 'net', 'property', 'images', 'group', 'embedded_fonts'].includes(head)) {
       warn(`pcb: unhandled "${head}" skipped`);
     }
   }
