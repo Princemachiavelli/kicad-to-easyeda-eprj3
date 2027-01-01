@@ -48,7 +48,8 @@ function readProjectDesign(pcbFile) {
   const file = pcbFile.replace(/\.kicad_pcb$/i, '.kicad_pro');
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const cls = (j.net_settings && j.net_settings.classes && j.net_settings.classes.Default) || {};
+    const classes = (j.net_settings && j.net_settings.classes) || [];
+    const cls = (Array.isArray(classes) ? classes.find(c => c.name === 'Default') : classes.Default) || {};
     const rules = (j.board && j.board.design_settings && j.board.design_settings.rules) || {};
     return {
       netclass: cls,
