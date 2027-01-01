@@ -17,6 +17,7 @@ const { findViolation } = require('./hostpath');
 const { splitRing, inset, groupRings } = require('./polygon');
 const { toMil, r2, docHead, metaRec, nextGge, warn } = require('./convert-util');
 const PCB_CONFIG = require('./pcb-config.json');
+const CANVAS = PCB_CONFIG.find(r => r.type === 'CANVAS').body;
 
 // ---------------------------------------------------------------------- pcb
 
@@ -125,7 +126,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
     const docUuid = uuid(16);
     const devUuid = uuid(16);
     // Library docs carry no instance nets — nets are wired per placement via PAD_NET.
-    const { records: fpRecs, pads } = buildFootprintRecords({ name, pads: anonymized.pads, shapes: anonymized.shapes, value: fpData.value, isBack }, { maskMargin, pasteMargin });
+    const { records: fpRecs, pads } = buildFootprintRecords({ name, pads: anonymized.pads, shapes: anonymized.shapes, value: fpData.value, isBack }, { maskMargin, pasteMargin, canvasBody: CANVAS });
     libDocs.push(docHead('FOOTPRINT', docUuid), metaRec(name), ...fpRecs);
     libDocs.push(docHead('DEVICE', devUuid), metaRec(name, { images: [], attributes: { Symbol: '', Footprint: docUuid } }));
     usedFps[key] = { docUuid, devUuid, pads };
@@ -345,7 +346,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
       push('ARC', {
         ...pcbLineCommon, netName, layerId,
         startX: x1, startY: y1, endX: x2, endY: y2,
-        angle: r2(sweep), width: toMil(width)
+        angle: r2(sweep), width: toMil(width), arcType: 'DOT'
       });
     } else if (head === 'via') {
       const at = findSub(node, 'at');
@@ -414,7 +415,7 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
           push('ARC', {
             ...pcbLineCommon, netName: '', layerId: layerToId(lname),
             startX: x1, startY: y1, endX: x2, endY: y2,
-            angle: r2(sweep), width: toMil(width)
+            angle: r2(sweep), width: toMil(width), arcType: 'DOT'
           });
         }
       } else if (head === 'gr_rect') {
@@ -505,12 +506,11 @@ function convertPcb(srcFile, dst, pcb, opts = {}) {
   }
 
   // File order mirrors real exports: config → NETs → components(+PAD_NET/ATTR) →
-  // default RULE_SELECTOR → drawing items. Tickets are renumbered to match.
+  // drawing items. Tickets are renumbered to match.
   const ordered = [
     ...docRecords,
     ...netRecords,
     ...compBody,
-    { head: { type: 'RULE_SELECTOR', ticket: 0, id: JSON.stringify(['RULE_SELECTOR', ['NET', '']]) }, body: {} },
     ...body
   ];
   let t = 1;

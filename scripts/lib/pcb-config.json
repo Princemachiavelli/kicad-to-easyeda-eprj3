@@ -2009,7 +2009,8 @@
    "pathOptimization4BePushed": "SINGLE",
    "currentPathOptimization4BePushed": "OPTIMIZA_WEAK",
    "removeCircuitsContainingVias": true,
-   "removeAntenna": true
+   "removeAntenna": true,
+   "preferenceConfig": ""
   }
  },
  {

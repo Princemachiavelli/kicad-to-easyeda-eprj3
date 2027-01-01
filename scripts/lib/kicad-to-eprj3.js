@@ -506,7 +506,6 @@ function collectCustomPadShapes(pads, isBack = false) {
 }
 
 function buildFootprintRecords(kicadFp, opts = {}) {
-  const partId = 'pid' + randId();
   const records = [];
   const padIds = [];
   let ticket = 1;
@@ -520,54 +519,10 @@ function buildFootprintRecords(kicadFp, opts = {}) {
   };
   const customShapes = collectCustomPadShapes(kicadFp.pads, isBack);
 
-  // BBOX from pads and silk shapes (mil, Y-up)
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const add = (x, y) => {
-    if (!isFinite(x) || !isFinite(y)) return;
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-  };
-  for (const pad of kicadFp.pads) {
-    const [px, py] = pad.at && pad.at.length >= 2 ? pad.at : [0, 0];
-    const [w, h] = pad.size && pad.size.length >= 2 ? pad.size : [1, 1];
-    add(kicadToEprj3(parseFloat(px)) - kicadToEprj3(parseFloat(w)), flipY(parseFloat(py)) - kicadToEprj3(parseFloat(h)));
-    add(kicadToEprj3(parseFloat(px)) + kicadToEprj3(parseFloat(w)), flipY(parseFloat(py)) + kicadToEprj3(parseFloat(h)));
-  }
-  for (const sh of kicadFp.shapes) {
-    if (sh.kind === 'fp_circle' && sh.r != null) {
-      add(kicadToEprj3(sh.cx) - kicadToEprj3(sh.r), flipY(sh.cy) - kicadToEprj3(sh.r));
-      add(kicadToEprj3(sh.cx) + kicadToEprj3(sh.r), flipY(sh.cy) + kicadToEprj3(sh.r));
-    } else if (sh.kind === 'fp_arc' && sh.mx != null) {
-      add(kicadToEprj3(sh.x1), flipY(sh.y1)); add(kicadToEprj3(sh.x2), flipY(sh.y2)); add(kicadToEprj3(sh.mx), flipY(sh.my));
-    } else if (sh.pts) {
-      for (const p of sh.pts) add(kicadToEprj3(p.x), flipY(p.y));
-    } else {
-      add(kicadToEprj3(sh.x1), flipY(sh.y1));
-      add(kicadToEprj3(sh.x2), flipY(sh.y2));
-    }
-  }
-  for (const sh of customShapes) {
-    if (sh.kind === 'line' || sh.kind === 'arc') {
-      add(sh.x1, sh.y1); add(sh.x2, sh.y2);
-      if (sh.mx != null) add(sh.mx, sh.my);
-    } else if (sh.kind === 'circle') {
-      add(sh.cx - sh.r, sh.cy - sh.r); add(sh.cx + sh.r, sh.cy + sh.r);
-    } else if (sh.kind === 'poly') {
-      for (const p of sh.pts) add(p.x, p.y);
-    }
-  }
-  if (!isFinite(minX)) { minX = -100; minY = -100; maxX = 100; maxY = 100; }
-
   records.push({
     head: { type: 'CANVAS', ticket: ++ticket, id: 'CANVAS' },
-    body: opts.canvasBody || { originX: 0, originY: 0 }
+    body: opts.canvasBody
   });
-  if (opts.includePart !== false) {
-    records.push({
-      head: { type: 'PART', ticket: ++ticket, id: partId },
-      body: { BBOX: [minX, minY, maxX, maxY], title: '' }
-    });
-  }
 
   for (const sh of kicadFp.shapes) {
     ticket++;
@@ -718,7 +673,7 @@ function buildFootprintRecords(kicadFp, opts = {}) {
   fpAttr('Designator', 'U?');
   if (kicadFp.value) fpAttr('Value', kicadFp.value);
 
-  return { records, partId, pads: padIds };
+  return { records, pads: padIds };
 }
 
 // ---- hierarchical block symbol (SYMBOL docType 17) ----
