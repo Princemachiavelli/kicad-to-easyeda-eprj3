@@ -7,6 +7,8 @@
 
 const fs = require('fs');
 
+const ESCAPES = { n: '\n', r: '\r', t: '\t' };
+
 function tokenize(text) {
   // S-expression tokenizer
   const tokens = [];
@@ -19,7 +21,7 @@ function tokenize(text) {
     if (c === '"') {
       let j = i + 1; let s = '';
       while (j < text.length && text[j] !== '"') {
-        if (text[j] === '\\') { s += text[j + 1]; j += 2; continue; }
+        if (text[j] === '\\') { s += ESCAPES[text[j + 1]] || text[j + 1]; j += 2; continue; }
         s += text[j]; j++;
       }
       tokens.push({ t: 'str', v: s });
