@@ -62,6 +62,10 @@ Created eprj3 project at D:/…/eprj3
 - 两个目录按位置传入：第 1 个是 KiCad 工程目录，第 2 个是 eprj3 输出目录
 - 工程目录下每个 `*.kicad_sch` 生成一张原理图（`Schematic1`、`Schematic2` …），每个 `*.kicad_pcb` 生成一块板（`PCB1`、`PCB2` …）
 
+选项：
+
+- `--bom <文件>`：嘉立创 SMT 用的 BOM（CSV），列为 `Designator`（`R1,R2`）、`JLCPCB Part #`，以及可选的 `Manufacturer Part`。这些编号会写入原理图和 PCB 的器件；文件中没有的器件不加入 BOM。
+
 ### 2) KiCad 库目录 → 嘉立创EDA库包 .elibz2
 
 ```bash

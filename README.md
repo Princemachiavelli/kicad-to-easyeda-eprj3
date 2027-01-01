@@ -62,6 +62,10 @@ The generated project (`<output directory>/kicad-project.eprj3`, containing `sch
 - The two directories are passed positionally: 1st is the KiCad project directory, 2nd is the eprj3 output directory
 - Each `*.kicad_sch` under the source directory generates one schematic (`Schematic1`, `Schematic2`, …), and each `*.kicad_pcb` generates one board (`PCB1`, `PCB2`, …)
 
+Options:
+
+- `--bom <file>`: BOM for JLCPCB as CSV, with the columns `Designator` (`R1,R2`), `JLCPCB Part #` and, optionally, `Manufacturer Part`. Adds these numbers to the parts of the schematic and of the board. Parts that are not in the file are not in the BOM of EasyEDA.
+
 ### 2) KiCad library directory → EasyEDA Pro library package (.elibz2)
 
 ```bash
